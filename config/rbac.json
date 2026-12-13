@@ -1,0 +1,140 @@
+{
+  "configVersion": "1.0.0",
+  "productId": "shaadi-baithak",
+  "status": "proposed_policy_not_yet_enforced",
+  "description": "Event-scoped authorization policy for the ShaadiBaithak application model in app.json.",
+  "evaluation": {
+    "defaultDecision": "deny",
+    "authorizationLocation": "server",
+    "rule": "For event-scoped operations, allow only when the authenticated principal has an active event membership granting every required permission, the resource belongs to that event, and all applicable conditions and field restrictions pass. Account-scoped permissions are checked separately. Explicit denials override allows.",
+    "membershipSource": "EventAccess",
+    "scopeResolution": "Resolve the event from server-owned resource relationships; never trust a client-supplied event ID as proof of ownership. Verify plan, revision, proposal, document and nested records belong to that event.",
+    "multipleRoles": "At most one active role per user and event; role changes replace the previous role atomically.",
+    "unknownRoleOrPermission": "deny",
+    "revokedMembership": "deny_immediately",
+    "directObjectAccess": "Authorize reads, mutations, searches, exports, downloads, nested resources and background-job results independently; opaque IDs are not authorization.",
+    "frontendPolicy": "UI visibility and disabled controls are usability hints only and do not grant access.",
+    "serviceIdentities": "Workers operate only on a server-authorized job and its referenced event and revision. They cannot grant themselves human roles or approve their own proposals."
+  },
+  "principalModes": {
+    "shared": {"authenticationRequired": true, "activeEventMembershipRequired": true},
+    "local": {"authenticationRequired": false, "scope": "local_device_only", "cloudAuthorization": false, "description": "A local planner may edit local drafts; this mode never grants access to a shared event or cloud resource."},
+    "practice": {"authenticationRequired": false, "scope": "local_sample_data_only", "cloudAuthorization": false},
+    "anonymous": {"sharedEventAccess": false, "publicGuestPortalEnabled": false}
+  },
+  "permissionCatalog": {
+    "account.event.create": {"scope": "account", "description": "Create a new event and become its initial owner."},
+    "event.read": {"scope": "event", "description": "Read permitted event details."},
+    "event.edit": {"scope": "event", "description": "Change event details and setup."},
+    "event.archive": {"scope": "event", "description": "Archive or restore the event."},
+    "access.read": {"scope": "event", "description": "View event membership."},
+    "access.manage": {"scope": "event", "description": "Invite, change or revoke event members subject to role delegation rules."},
+    "ownership.transfer": {"scope": "event", "description": "Transfer event ownership through an explicit accepted transfer."},
+    "plan.read": {"scope": "event", "description": "Read permitted plans and revisions."},
+    "plan.edit": {"scope": "event", "description": "Create, rename, duplicate and edit draft variants."},
+    "plan.checkpoint": {"scope": "event", "description": "Save, restore, undo or redo draft checkpoints."},
+    "plan.finalize": {"scope": "event", "description": "Finalize a complete, valid plan revision."},
+    "guest.read": {"scope": "event", "description": "Read permitted guest fields."},
+    "guest.write": {"scope": "event", "description": "Create, import, update or delete guests and update RSVP, subject to field restrictions."},
+    "guest.private_notes.read": {"scope": "event", "description": "Read planner-only guest notes."},
+    "guest.private_notes.write": {"scope": "event", "description": "Edit planner-only guest notes."},
+    "group.read": {"scope": "event", "description": "Read permitted groups and membership."},
+    "group.write": {"scope": "event", "description": "Create and edit groups and memberships."},
+    "venue.read": {"scope": "event", "description": "Read permitted venue, table and chair details."},
+    "venue.write": {"scope": "event", "description": "Edit room geometry, venue objects, tables and chair suitability."},
+    "rule.read": {"scope": "event", "description": "Read seating rules and their interpretations."},
+    "rule.write": {"scope": "event", "description": "Create, interpret, resolve, edit or remove seating rules."},
+    "seating.read": {"scope": "event", "description": "Read permitted assignments and seating diagnostics."},
+    "seating.write": {"scope": "event", "description": "Manually assign, unseat, swap or clear draft seats."},
+    "seating.pin": {"scope": "event", "description": "Pin or unpin an exact chair assignment."},
+    "solver.run": {"scope": "event", "description": "Request a generation, repair or replacement candidate."},
+    "proposal.read": {"scope": "event", "description": "Review permitted seating proposals and changes."},
+    "proposal.decide": {"scope": "event", "description": "Accept or reject a proposal after validation and concurrency checks."},
+    "attendance.read": {"scope": "event", "description": "Read day-of attendance."},
+    "attendance.write": {"scope": "event", "description": "Check in guests or correct their attendance."},
+    "interest.read": {"scope": "event", "description": "Read guest interests, profiles and fit evidence."},
+    "interest.write": {"scope": "event", "description": "Edit interests and initiate profile generation."},
+    "report.read": {"scope": "event", "description": "View permitted revision-bound reports."},
+    "report.export": {"scope": "event", "description": "Generate, print or download reports subject to audience and field restrictions."},
+    "activity.read": {"scope": "event", "description": "Read permitted plan activity and checkpoints."},
+    "assistant.use": {"scope": "event", "description": "Use assistant tools within the caller's own permissions."}
+  },
+  "roles": {
+    "owner": {
+      "label": "Event owner", "description": "Controls event access and all planning decisions for their event.",
+      "permissions": ["event.read", "event.edit", "event.archive", "access.read", "access.manage", "ownership.transfer", "plan.read", "plan.edit", "plan.checkpoint", "plan.finalize", "guest.read", "guest.write", "guest.private_notes.read", "guest.private_notes.write", "group.read", "group.write", "venue.read", "venue.write", "rule.read", "rule.write", "seating.read", "seating.write", "seating.pin", "solver.run", "proposal.read", "proposal.decide", "attendance.read", "attendance.write", "interest.read", "interest.write", "report.read", "report.export", "activity.read", "assistant.use"]
+    },
+    "planner": {
+      "label": "Planner", "description": "Manages the plan and can approve and finalize seating, but cannot manage membership or ownership.",
+      "permissions": ["event.read", "event.edit", "plan.read", "plan.edit", "plan.checkpoint", "plan.finalize", "guest.read", "guest.write", "guest.private_notes.read", "guest.private_notes.write", "group.read", "group.write", "venue.read", "venue.write", "rule.read", "rule.write", "seating.read", "seating.write", "seating.pin", "solver.run", "proposal.read", "proposal.decide", "attendance.read", "attendance.write", "interest.read", "interest.write", "report.read", "report.export", "activity.read", "assistant.use"]
+    },
+    "family_editor": {
+      "label": "Family editor", "description": "Helps edit guest information, rules and draft seating; a planner or owner approves the final proposal.",
+      "permissions": ["event.read", "plan.read", "guest.read", "guest.write", "group.read", "group.write", "venue.read", "rule.read", "rule.write", "seating.read", "seating.write", "seating.pin", "solver.run", "proposal.read", "attendance.read", "interest.read", "interest.write", "report.read", "report.export", "assistant.use"]
+    },
+    "coordinator": {
+      "label": "Day-of coordinator", "description": "Checks attendance, reviews seating and proposals, and receives operational reports.",
+      "permissions": ["event.read", "plan.read", "guest.read", "group.read", "venue.read", "seating.read", "proposal.read", "attendance.read", "attendance.write", "report.read", "report.export"]
+    },
+    "venue_viewer": {
+      "label": "Venue viewer", "description": "Views approved venue and seating details and authorized venue and kitchen reports.",
+      "permissions": ["event.read", "plan.read", "guest.read", "venue.read", "seating.read", "report.read", "report.export"]
+    }
+  },
+  "accountPermissions": {"authenticated": ["account.event.create"], "anonymous": []},
+  "membershipRules": {
+    "assignableRoles": ["owner", "planner", "family_editor", "coordinator", "venue_viewer"],
+    "maximumActiveRolesPerUserPerEvent": 1,
+    "manageRolesRequires": "access.manage",
+    "ownerRoleAssignment": "Ownership transfer only; invitations and ordinary role changes cannot create or remove an owner.",
+    "preserveAtLeastOneOwner": true,
+    "selfEscalationAllowed": false,
+    "invitationAcceptRequiresAuthenticatedIntendedRecipient": true,
+    "revocationRemovesSharedAccess": true
+  },
+  "fieldPolicies": [
+    {"entity": "Guest", "fields": ["plannerNotes"], "readPermission": "guest.private_notes.read", "writePermission": "guest.private_notes.write", "appliesTo": "all_request_and_output_paths"},
+    {"entity": "Guest", "roles": ["venue_viewer"], "readAllowlist": ["id", "displayName", "guestType", "mealChoice", "dietaryInstructions"], "writeAllowed": false, "revisionScope": "approved_or_finalized_only"},
+    {"entity": "Guest", "roles": ["coordinator"], "readAllowlist": ["id", "displayName", "firstName", "lastName", "groupId", "guestType", "weddingRole", "rsvpStatus", "attendanceStatus", "attendanceUpdatedAt", "mealChoice", "dietaryInstructions", "wheelchairRequired", "highchairRequired", "accessibilityNotes"], "writeAllowlist": ["attendanceStatus", "attendanceUpdatedAt"]},
+    {"entity": "EventAccess", "readRequires": "access.read", "writeRequires": "access.manage", "ownerChangesRequire": "ownership.transfer"}
+  ],
+  "revisionPolicies": {
+    "venue_viewer": {"readableRevisions": ["approved", "finalized"], "draftReadAllowed": false},
+    "approvedRevisionsImmutable": true,
+    "proposalApprovalChecks": ["proposal.decide", "current_base_revision", "mandatory_constraints_valid", "caller_is_human"],
+    "finalizationChecks": ["plan.finalize", "complete_valid_chart", "no_unresolved_instructions"]
+  },
+  "restrictedReadModels": {
+    "venue_viewer": "Return only approved event details, room geometry, table and chair labels, guest display name, guest type, assignment and meal and dietary information needed for authorized venue operations. Exclude assignment reasons, pins, rules, relationship information, planner notes, solver diagnostics, activity and interest data, including from aggregate and nested responses.",
+    "coordinator": "Return only operational guest and assignment information necessary for attendance and approved proposal review. Exclude planner notes, relationship rules, interest profiles and neighbor preferences from guest, assignment, proposal, search, nested and report responses."
+  },
+  "documentPolicies": {
+    "allowedAudiencesByRole": {"owner": ["planner", "venue", "kitchen", "guest"], "planner": ["planner", "venue", "kitchen", "guest"], "family_editor": ["venue", "kitchen", "guest"], "coordinator": ["venue", "kitchen", "guest"], "venue_viewer": ["venue", "kitchen"]},
+    "guestAudienceExcludedData": ["Guest.plannerNotes", "Guest.dietaryInstructions", "Guest.accessibilityNotes", "Guest.genderMarker", "Guest.pronouns", "SeatingRule", "NeighborPreference", "Interest", "InterestProfile", "Activity"],
+    "venueAndKitchenOutputs": "Include only fields needed for the selected report and audience; never include planner notes, relationship rules, interest profiles or neighbor preferences.",
+    "checkAccessAt": ["generation", "preview", "download", "print"],
+    "artifactAccess": "Do not expose direct public artifact URLs; authorize each download against current membership and event scope.",
+    "revisionRequired": true
+  },
+  "routePermissions": {
+    "events": [], "setup": ["event.edit"], "overview": ["event.read", "plan.read"], "guests": ["guest.read"], "groups": ["group.read"],
+    "venue": ["venue.read"], "rules": ["rule.read"], "seating": ["seating.read"], "attendance": ["attendance.read"], "reports": ["report.read"], "activity": ["activity.read"]
+  },
+  "actionPermissions": {
+    "create_event": ["account.event.create"], "open_event": ["event.read"], "load_practice": [], "save_event": ["event.edit"], "generate_layout": ["venue.write"], "edit_event": ["event.edit"],
+    "duplicate_plan": ["plan.read", "plan.edit"], "save_checkpoint": ["plan.checkpoint"], "restore_checkpoint": ["plan.checkpoint"], "undo": ["plan.checkpoint"], "redo": ["plan.checkpoint"],
+    "add_guest": ["guest.write"], "edit_guest": ["guest.write"], "delete_guest": ["guest.write"], "import_guests": ["guest.write"], "update_rsvp": ["guest.write"], "find_guest": ["guest.read"],
+    "add_group": ["group.write"], "edit_group": ["group.write"], "delete_group": ["group.write"], "manage_group_members": ["group.write", "guest.read"],
+    "edit_venue": ["venue.write"], "add_table": ["venue.write"], "edit_table": ["venue.write"], "remove_table": ["venue.write"], "edit_chair": ["venue.write"], "edit_amenity": ["venue.write"],
+    "add_rule": ["rule.write"], "interpret_instruction": ["rule.write"], "resolve_clarification": ["rule.write"], "edit_rule": ["rule.write"], "remove_rule": ["rule.write"],
+    "seat_guest": ["seating.write"], "unseat_guest": ["seating.write"], "swap_guests": ["seating.write"], "pin_guest": ["seating.pin"], "unpin_guest": ["seating.pin"],
+    "generate_seating": ["solver.run"], "repair_seating": ["solver.run"], "review_proposal": ["proposal.read"], "accept_proposal": ["proposal.decide"], "reject_proposal": ["proposal.decide"], "finalize_plan": ["plan.finalize"],
+    "update_attendance": ["attendance.write"], "review_replacements": ["proposal.read"], "preview_document": ["report.read"], "export_document": ["report.export"], "print_document": ["report.export"]
+  },
+  "audit": {
+    "recordActions": ["access_granted", "access_changed", "access_revoked", "ownership_transferred", "guest_imported", "guest_deleted", "rule_changed", "pin_changed", "proposal_accepted", "proposal_rejected", "plan_finalized", "checkpoint_restored", "document_exported"],
+    "recordFields": ["actor_id", "event_id", "action", "resource_id", "result", "timestamp", "revision_id"],
+    "excludeFromLogs": ["credentials", "access_tokens", "full_guest_records", "dietary_instructions", "planner_notes"],
+    "logDoesNotGrantAccess": true
+  }
+}

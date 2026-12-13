@@ -1,0 +1,282 @@
+{
+  "configVersion": "1.0.0",
+  "product": {
+    "id": "shaadi-baithak",
+    "name": "ShaadiBaithak",
+    "description": "Plan, review and share a thoughtful wedding seating arrangement.",
+    "defaultLocale": "en-IN",
+    "defaultTimezone": "Asia/Kolkata",
+    "targetGuests": 400,
+    "planningModes": ["local", "shared", "practice"],
+    "supportedDevices": ["desktop", "tablet", "mobile"],
+    "terminology": {"party": "Family or party", "assignment": "Seat assignment", "proposal": "Proposed seating", "revision": "Plan revision"}
+  },
+  "modelConventions": {
+    "purpose": "Declarative product model; field types and rules must be implemented and validated by the application.",
+    "fieldTypes": ["id", "string", "text", "boolean", "integer", "number", "date", "datetime", "enum", "reference", "array", "object", "json"],
+    "referenceFormat": {"type": "reference", "entity": "EntityName", "description": "Stores the referenced entity's ID, not its display name."},
+    "arrayFormat": {"type": "array", "items": {"type": "string"}},
+    "requiredByDefault": false,
+    "nullMeaning": "Unknown or not supplied, unless a field states otherwise; false means explicitly no.",
+    "identity": "IDs are stable, unique, opaque strings. Names are not identifiers.",
+    "revisionScope": "Guests, groups, venue, rules, assignments and report inputs are captured in immutable plan revision snapshots. Draft changes do not alter approved snapshots.",
+    "derivedFields": "Counts, distances, violations and scores are calculated against one specified revision; they are not independent sources of truth.",
+    "measurements": {"distance": "metres", "rotation": "degrees clockwise", "coordinateOrigin": "top-left of the room", "time": "ISO 8601 with timezone"},
+    "secrets": "Do not store credentials, API keys or secrets in this client-readable configuration."
+  },
+  "enums": {
+    "eventStatus": ["draft", "active", "completed", "archived"],
+    "planStatus": ["draft", "in_review", "approved", "finalized", "archived"],
+    "rsvpStatus": ["awaiting_reply", "confirmed", "declined"],
+    "attendanceStatus": ["not_arrived", "present", "absent", "cancelled"],
+    "guestType": ["adult", "child", "infant", "vip", "other"],
+    "roomType": ["ballroom", "outdoor_tent", "garden", "restaurant", "custom"],
+    "tableShape": ["round", "square", "rectangular", "banquet", "chair_row"],
+    "chairTopology": ["cycle", "path", "custom"],
+    "warmth": ["warm", "draughty", "unknown"],
+    "requirementLevel": ["required", "preferred", "none"],
+    "suitability": ["suitable", "unsuitable", "unknown"],
+    "ruleType": ["together", "apart", "distribution", "fixed_table", "head_table", "chair_pin", "role_restriction", "precedence", "proximity"],
+    "ruleStatus": ["unresolved", "pending_confirmation", "applied", "rejected", "disabled"],
+    "solveStatus": ["queued", "running", "optimal", "feasible", "infeasible", "unknown", "failed", "cancelled"],
+    "proposalStatus": ["pending", "accepted", "rejected", "stale", "expired"],
+    "actorType": ["planner", "assistant", "system"],
+    "accessRole": ["owner", "planner", "family_editor", "coordinator", "venue_viewer"],
+    "amenityType": ["entrance", "dance_floor", "band", "speakers", "restrooms", "photo_booth", "bar", "buffet", "cake_table", "gift_table", "other"],
+    "interestCategory": ["film", "book", "artist", "show", "restaurant", "other"],
+    "clarificationStatus": ["pending", "answered", "skipped", "timed_out", "cancelled"],
+    "documentAudience": ["planner", "venue", "kitchen", "guest"],
+    "documentType": ["floor_plan", "guest_directory", "table_roster", "kitchen_summary", "place_cards", "escort_cards", "conversation_cards", "changes"],
+    "documentFormat": ["pdf", "csv", "markdown", "svg", "print"],
+    "violationSeverity": ["error", "warning", "information"]
+  },
+  "dataModel": {
+    "entities": {
+      "User": {
+        "scope": "account",
+        "fields": {
+          "id": {"type": "id", "required": true}, "displayName": {"type": "string", "required": true},
+          "email": {"type": "string", "format": "email"}, "locale": {"type": "string"}, "timezone": {"type": "string"},
+          "reducedMotion": {"type": "boolean", "default": false}, "createdAt": {"type": "datetime"}
+        }
+      },
+      "Event": {
+        "scope": "workspace",
+        "fields": {
+          "id": {"type": "id", "required": true}, "title": {"type": "string", "required": true}, "description": {"type": "text"},
+          "coupleNames": {"type": "array", "items": {"type": "string"}}, "startAt": {"type": "datetime"}, "endAt": {"type": "datetime"},
+          "timezone": {"type": "string"}, "venueName": {"type": "string"}, "venueAddress": {"type": "text"},
+          "status": {"type": "enum", "enum": "eventStatus", "default": "draft"}, "planningMode": {"type": "string", "allowedValues": ["local", "shared", "practice"]},
+          "ownerId": {"type": "reference", "entity": "User"}, "createdAt": {"type": "datetime"}, "updatedAt": {"type": "datetime"}
+        }
+      },
+      "EventAccess": {
+        "scope": "event",
+        "fields": {"id": {"type": "id", "required": true}, "eventId": {"type": "reference", "entity": "Event", "required": true}, "userId": {"type": "reference", "entity": "User", "required": true}, "role": {"type": "enum", "enum": "accessRole", "required": true}, "grantedAt": {"type": "datetime"}, "revokedAt": {"type": "datetime"}}
+      },
+      "Plan": {
+        "scope": "event",
+        "fields": {
+          "id": {"type": "id", "required": true}, "eventId": {"type": "reference", "entity": "Event", "required": true}, "name": {"type": "string", "required": true},
+          "status": {"type": "enum", "enum": "planStatus", "required": true}, "draftRevisionId": {"type": "reference", "entity": "PlanRevision"},
+          "approvedRevisionId": {"type": "reference", "entity": "PlanRevision"}, "sourcePlanId": {"type": "reference", "entity": "Plan"},
+          "createdAt": {"type": "datetime"}, "updatedAt": {"type": "datetime"}
+        }
+      },
+      "PlanRevision": {
+        "scope": "plan",
+        "fields": {
+          "id": {"type": "id", "required": true}, "planId": {"type": "reference", "entity": "Plan", "required": true}, "number": {"type": "integer", "required": true},
+          "parentRevisionId": {"type": "reference", "entity": "PlanRevision"}, "snapshotRef": {"type": "string", "description": "Reference to an immutable snapshot of all revision-scoped records."},
+          "snapshotHash": {"type": "string"}, "label": {"type": "string"}, "createdBy": {"type": "reference", "entity": "User"}, "createdAt": {"type": "datetime", "required": true},
+          "approvedBy": {"type": "reference", "entity": "User"}, "approvedAt": {"type": "datetime"}, "finalizedAt": {"type": "datetime"}
+        }
+      },
+      "Group": {
+        "scope": "revision",
+        "fields": {"id": {"type": "id", "required": true}, "name": {"type": "string", "required": true}, "color": {"type": "string", "format": "hex-color"}, "description": {"type": "text"}, "preferTogether": {"type": "boolean", "default": false}}
+      },
+      "Guest": {
+        "scope": "revision",
+        "fields": {
+          "id": {"type": "id", "required": true}, "displayName": {"type": "string", "required": true}, "firstName": {"type": "string"}, "lastName": {"type": "string"},
+          "pronouns": {"type": "string"}, "genderMarker": {"type": "string", "description": "Optional; never inferred."}, "guestType": {"type": "enum", "enum": "guestType"},
+          "weddingRole": {"type": "string"}, "groupId": {"type": "reference", "entity": "Group"}, "rsvpStatus": {"type": "enum", "enum": "rsvpStatus", "required": true, "default": "awaiting_reply"},
+          "attendanceStatus": {"type": "enum", "enum": "attendanceStatus", "default": "not_arrived"}, "attendanceUpdatedAt": {"type": "datetime"},
+          "mealChoice": {"type": "string"}, "dietaryInstructions": {"type": "text"}, "accessibilityNotes": {"type": "text"}, "plannerNotes": {"type": "text", "visibility": ["owner", "planner"]},
+          "warmthNeed": {"type": "enum", "enum": "requirementLevel", "default": "none"}, "wheelchairRequired": {"type": "boolean", "default": false}, "highchairRequired": {"type": "boolean", "default": false},
+          "otherNeeds": {"type": "array", "items": {"type": "string"}}, "createdAt": {"type": "datetime"}, "updatedAt": {"type": "datetime"}
+        }
+      },
+      "Venue": {
+        "scope": "revision",
+        "fields": {"id": {"type": "id", "required": true}, "name": {"type": "string"}, "roomType": {"type": "enum", "enum": "roomType"}, "widthMetres": {"type": "number", "minimumExclusive": 0}, "heightMetres": {"type": "number", "minimumExclusive": 0}, "gridSizeMetres": {"type": "number", "minimumExclusive": 0}, "notes": {"type": "text"}}
+      },
+      "Table": {
+        "scope": "revision",
+        "fields": {
+          "id": {"type": "id", "required": true}, "venueId": {"type": "reference", "entity": "Venue", "required": true}, "name": {"type": "string", "required": true},
+          "shape": {"type": "enum", "enum": "tableShape", "required": true}, "topology": {"type": "enum", "enum": "chairTopology", "required": true},
+          "xMetres": {"type": "number"}, "yMetres": {"type": "number"}, "widthMetres": {"type": "number", "minimumExclusive": 0}, "heightMetres": {"type": "number", "minimumExclusive": 0}, "rotationDegrees": {"type": "number"},
+          "isHeadTable": {"type": "boolean", "default": false}, "notes": {"type": "text"}, "capacity": {"type": "integer", "derived": true, "description": "Count of chairs belonging to the table, including wheelchair positions."}
+        }
+      },
+      "Chair": {
+        "scope": "revision",
+        "fields": {
+          "id": {"type": "id", "required": true}, "tableId": {"type": "reference", "entity": "Table", "required": true}, "label": {"type": "string", "required": true}, "positionOrder": {"type": "integer", "minimum": 0},
+          "xMetres": {"type": "number", "description": "Position relative to table origin."}, "yMetres": {"type": "number"}, "adjacentChairIds": {"type": "array", "items": {"type": "reference", "entity": "Chair"}},
+          "warmth": {"type": "enum", "enum": "warmth", "default": "unknown"}, "wheelchairSuitability": {"type": "enum", "enum": "suitability", "default": "unknown"}, "highchairSuitability": {"type": "enum", "enum": "suitability", "default": "unknown"},
+          "suitabilityConfirmedBy": {"type": "reference", "entity": "User"}, "suitabilityConfirmedAt": {"type": "datetime"}, "notes": {"type": "text"}
+        }
+      },
+      "Amenity": {
+        "scope": "revision",
+        "fields": {"id": {"type": "id", "required": true}, "venueId": {"type": "reference", "entity": "Venue", "required": true}, "type": {"type": "enum", "enum": "amenityType", "required": true}, "name": {"type": "string"}, "xMetres": {"type": "number"}, "yMetres": {"type": "number"}, "widthMetres": {"type": "number"}, "heightMetres": {"type": "number"}, "rotationDegrees": {"type": "number"}, "visible": {"type": "boolean", "default": true}}
+      },
+      "Assignment": {
+        "scope": "revision",
+        "fields": {"id": {"type": "id", "required": true}, "guestId": {"type": "reference", "entity": "Guest", "required": true}, "chairId": {"type": "reference", "entity": "Chair", "required": true}, "pinned": {"type": "boolean", "default": false}, "assignedBy": {"type": "enum", "enum": "actorType"}, "assignedAt": {"type": "datetime"}, "reason": {"type": "text"}}
+      },
+      "SeatingRule": {
+        "scope": "revision",
+        "fields": {
+          "id": {"type": "id", "required": true}, "type": {"type": "enum", "enum": "ruleType", "required": true}, "status": {"type": "enum", "enum": "ruleStatus", "required": true},
+          "originalInstruction": {"type": "text"}, "interpretation": {"type": "text"}, "mandatory": {"type": "boolean", "required": true}, "priority": {"type": "integer"},
+          "guestIds": {"type": "array", "items": {"type": "reference", "entity": "Guest"}}, "groupIds": {"type": "array", "items": {"type": "reference", "entity": "Group"}},
+          "targetTableIds": {"type": "array", "items": {"type": "reference", "entity": "Table"}}, "targetChairId": {"type": "reference", "entity": "Chair"}, "targetAmenityId": {"type": "reference", "entity": "Amenity"},
+          "proximityDirection": {"type": "string", "allowedValues": ["near", "far"]}, "distanceLimitMetres": {"type": "number", "minimum": 0}, "allowedRoles": {"type": "array", "items": {"type": "string"}},
+          "resolvedBy": {"type": "reference", "entity": "User"}, "resolvedAt": {"type": "datetime"}
+        }
+      },
+      "Interest": {
+        "scope": "revision",
+        "fields": {"id": {"type": "id", "required": true}, "guestId": {"type": "reference", "entity": "Guest", "required": true}, "category": {"type": "enum", "enum": "interestCategory", "required": true}, "title": {"type": "string", "required": true}, "externalId": {"type": "string"}, "resolutionStatus": {"type": "string", "allowedValues": ["unresolved", "matched", "ambiguous", "not_found"]}, "isSample": {"type": "boolean", "default": false}}
+      },
+      "InterestProfile": {
+        "scope": "revision",
+        "fields": {"id": {"type": "id", "required": true}, "guestId": {"type": "reference", "entity": "Guest", "required": true}, "tags": {"type": "array", "items": {"type": "string"}}, "source": {"type": "string"}, "coverage": {"type": "number", "minimum": 0, "maximum": 1}, "generatedAt": {"type": "datetime"}, "isSample": {"type": "boolean", "default": false}}
+      },
+      "NeighborPreference": {
+        "scope": "revision",
+        "fields": {"id": {"type": "id", "required": true}, "guestId": {"type": "reference", "entity": "Guest", "required": true}, "neighborGuestId": {"type": "reference", "entity": "Guest", "required": true}, "value": {"type": "number", "required": true}, "note": {"type": "text"}}
+      },
+      "Violation": {
+        "scope": "derived_revision",
+        "fields": {"id": {"type": "id", "required": true}, "revisionId": {"type": "reference", "entity": "PlanRevision", "required": true}, "ruleId": {"type": "reference", "entity": "SeatingRule"}, "severity": {"type": "enum", "enum": "violationSeverity", "required": true}, "code": {"type": "string", "required": true}, "message": {"type": "text", "required": true}, "guestIds": {"type": "array", "items": {"type": "reference", "entity": "Guest"}}, "tableIds": {"type": "array", "items": {"type": "reference", "entity": "Table"}}, "chairIds": {"type": "array", "items": {"type": "reference", "entity": "Chair"}}}
+      },
+      "SolveRun": {
+        "scope": "plan",
+        "fields": {
+          "id": {"type": "id", "required": true}, "planId": {"type": "reference", "entity": "Plan", "required": true}, "baseRevisionId": {"type": "reference", "entity": "PlanRevision", "required": true}, "baselineApprovedRevisionId": {"type": "reference", "entity": "PlanRevision"},
+          "mode": {"type": "string", "allowedValues": ["generate", "repair", "replacement"]}, "status": {"type": "enum", "enum": "solveStatus", "required": true}, "startedAt": {"type": "datetime"}, "finishedAt": {"type": "datetime"},
+          "timeLimitSeconds": {"type": "number"}, "solverVersion": {"type": "string"}, "optimalityCertified": {"type": "boolean", "default": false}, "objectiveScope": {"type": "string"}, "diagnostics": {"type": "array", "items": {"type": "string"}}, "workflowExecutionRef": {"type": "string"}
+        }
+      },
+      "Proposal": {
+        "scope": "plan",
+        "fields": {"id": {"type": "id", "required": true}, "solveRunId": {"type": "reference", "entity": "SolveRun", "required": true}, "baseRevisionId": {"type": "reference", "entity": "PlanRevision", "required": true}, "candidateRevisionId": {"type": "reference", "entity": "PlanRevision", "required": true}, "status": {"type": "enum", "enum": "proposalStatus", "required": true}, "tableMoveCount": {"type": "integer", "minimum": 0}, "chairMoveCount": {"type": "integer", "minimum": 0}, "preferenceScore": {"type": "number"}, "createdAt": {"type": "datetime"}, "decidedAt": {"type": "datetime"}, "decidedBy": {"type": "reference", "entity": "User"}}
+      },
+      "AssignmentChange": {
+        "scope": "proposal",
+        "fields": {"id": {"type": "id", "required": true}, "proposalId": {"type": "reference", "entity": "Proposal", "required": true}, "guestId": {"type": "reference", "entity": "Guest", "required": true}, "changeType": {"type": "string", "allowedValues": ["addition", "departure", "table_move", "chair_move", "meal_change"]}, "oldChairId": {"type": "reference", "entity": "Chair"}, "newChairId": {"type": "reference", "entity": "Chair"}, "oldMeal": {"type": "string"}, "newMeal": {"type": "string"}, "reason": {"type": "text"}}
+      },
+      "Clarification": {
+        "scope": "plan",
+        "fields": {"id": {"type": "id", "required": true}, "baseRevisionId": {"type": "reference", "entity": "PlanRevision", "required": true}, "question": {"type": "text", "required": true}, "options": {"type": "array", "items": {"type": "string"}}, "answer": {"type": "text"}, "required": {"type": "boolean"}, "status": {"type": "enum", "enum": "clarificationStatus", "required": true}, "expiresAt": {"type": "datetime"}, "answeredAt": {"type": "datetime"}}
+      },
+      "Activity": {
+        "scope": "plan",
+        "fields": {"id": {"type": "id", "required": true}, "planId": {"type": "reference", "entity": "Plan", "required": true}, "actorType": {"type": "enum", "enum": "actorType", "required": true}, "actorId": {"type": "reference", "entity": "User"}, "action": {"type": "string", "required": true}, "summary": {"type": "text"}, "beforeRevisionId": {"type": "reference", "entity": "PlanRevision"}, "afterRevisionId": {"type": "reference", "entity": "PlanRevision"}, "createdAt": {"type": "datetime", "required": true}}
+      },
+      "Document": {
+        "scope": "revision",
+        "fields": {"id": {"type": "id", "required": true}, "revisionId": {"type": "reference", "entity": "PlanRevision", "required": true}, "type": {"type": "enum", "enum": "documentType", "required": true}, "audience": {"type": "enum", "enum": "documentAudience", "required": true}, "format": {"type": "enum", "enum": "documentFormat", "required": true}, "title": {"type": "string"}, "draft": {"type": "boolean", "required": true}, "options": {"type": "json"}, "generatedAt": {"type": "datetime"}, "artifactRef": {"type": "string"}}
+      }
+    },
+    "invariants": [
+      {"id": "revision_isolation", "rule": "Every report, count, proposal and derived score identifies one revision. An approved snapshot cannot be mutated by later draft edits."},
+      {"id": "unique_assignments", "rule": "Within a revision, a guest has at most one assignment and a chair has at most one occupant; each chair belongs to exactly one table."},
+      {"id": "confirmed_only", "rule": "Only confirmed guests are required in automated seating. An unarrived confirmed guest retains their chair. Declining a pinned guest requires explicit resolution before releasing the pin."},
+      {"id": "confirmed_suitability", "rule": "Required warmth, wheelchair access and highchair placement use planner-confirmed suitable chairs. Unknown suitability does not satisfy a requirement."},
+      {"id": "hard_constraints", "rule": "Required rules, together transitivity, apart pairs, capacity and exact pins are absolute. A preference never overrides them."},
+      {"id": "review_and_concurrency", "rule": "Proposals use an immutable base revision. Approval atomically checks the current draft revision, validates chair-level constraints, and fails if the base is stale."},
+      {"id": "honest_solver_status", "rule": "Claim optimality only for a certified objective and full applicable model; a timeout without a solution leaves feasibility unknown."},
+      {"id": "privacy", "rule": "Guest-facing outputs exclude private planner notes and relationship data. Credentials and guest records must not be embedded in configuration."},
+      {"id": "neighbor_edges", "rule": "Neighbor preferences are directional. Only occupied adjacent chairs contribute; path endpoints are not adjacent and cycles wrap."},
+      {"id": "derived_data", "rule": "A changed plan invalidates affected distance, fit, neighbor audit, conversation card and report results."}
+    ]
+  },
+  "uiModel": {
+    "shell": {
+      "layout": "responsive_sidebar",
+      "primaryNavigation": ["events", "overview", "guests", "groups", "venue", "rules", "seating", "attendance", "reports", "activity"],
+      "globalElements": ["event_picker", "plan_variant_picker", "revision_indicator", "local_or_shared_indicator", "save_status", "notifications", "assistant_drawer", "user_menu"],
+      "breakpointsPixels": {"mobileMax": 767, "tabletMax": 1199, "desktopMin": 1200}
+    },
+    "designTokens": {
+      "colors": {"background": "#FAF8F5", "surface": "#FFFFFF", "text": "#2E2927", "mutedText": "#665C55", "primary": "#8F4D3B", "accent": "#C9A66B", "success": "#376543", "warning": "#80540C", "danger": "#9E302D", "focus": "#315DAA"},
+      "typography": {"heading": "serif", "body": "sans-serif", "baseSizePx": 16}, "radiusPx": {"control": 6, "card": 10}, "spacingScalePx": [4, 8, 12, 16, 24, 32, 48]
+    },
+    "accessibility": {"keyboardNavigation": true, "visibleFocus": true, "reducedMotionPreference": true, "textAlternativesForColor": true, "screenReaderAnnouncements": true, "minimumTouchTargetPx": 44, "shortcutsHelp": true},
+    "routes": [
+      {"id": "events", "path": "/events", "title": "Your events", "view": "event_list", "actions": ["create_event", "open_event", "load_practice"]},
+      {"id": "setup", "path": "/events/:eventId/setup", "title": "Set up your event", "view": "setup_wizard", "actions": ["save_event", "generate_layout"]},
+      {"id": "overview", "path": "/events/:eventId/plans/:planId", "title": "Overview", "view": "overview", "actions": ["edit_event", "duplicate_plan", "save_checkpoint", "restore_checkpoint"]},
+      {"id": "guests", "path": "/events/:eventId/plans/:planId/guests", "title": "Guest list", "view": "guest_list", "actions": ["add_guest", "edit_guest", "delete_guest", "import_guests", "update_rsvp", "find_guest"]},
+      {"id": "groups", "path": "/events/:eventId/plans/:planId/groups", "title": "Families and groups", "view": "groups", "actions": ["add_group", "edit_group", "delete_group", "manage_group_members"]},
+      {"id": "venue", "path": "/events/:eventId/plans/:planId/venue", "title": "Venue and floor plan", "view": "venue_editor", "actions": ["edit_venue", "add_table", "edit_table", "remove_table", "edit_chair", "edit_amenity"]},
+      {"id": "rules", "path": "/events/:eventId/plans/:planId/rules", "title": "Seating rules", "view": "rule_ledger", "actions": ["add_rule", "interpret_instruction", "resolve_clarification", "edit_rule", "remove_rule"]},
+      {"id": "seating", "path": "/events/:eventId/plans/:planId/seating", "title": "Seating plan", "view": "seating_editor", "actions": ["seat_guest", "unseat_guest", "swap_guests", "pin_guest", "unpin_guest", "generate_seating", "repair_seating", "review_proposal", "finalize_plan"]},
+      {"id": "attendance", "path": "/events/:eventId/plans/:planId/attendance", "title": "Attendance", "view": "attendance", "actions": ["update_attendance", "review_replacements"]},
+      {"id": "reports", "path": "/events/:eventId/plans/:planId/reports", "title": "Print and share", "view": "print_studio", "actions": ["preview_document", "export_document", "print_document"]},
+      {"id": "activity", "path": "/events/:eventId/plans/:planId/activity", "title": "Activity and checkpoints", "view": "activity_log", "actions": ["undo", "redo", "save_checkpoint", "restore_checkpoint"]}
+    ],
+    "views": {
+      "event_list": {"sections": ["event_cards", "search", "create_event", "practice_examples"], "cardFields": ["title", "startAt", "venueName", "status"]},
+      "setup_wizard": {"steps": ["event_details", "room_type_and_dimensions", "tables_and_chairs", "planning_priorities", "review_layout"], "priorities": ["family_grouping", "dancing", "arrivals"], "allowBack": true},
+      "overview": {"sections": ["event_summary", "plan_variants", "guest_statistics", "seating_progress", "room_preview", "warnings", "recent_activity"], "metrics": ["invited", "confirmed", "awaiting_reply", "declined", "present", "seated", "unseated", "available_chairs"]},
+      "guest_list": {"entity": "Guest", "columns": ["displayName", "groupId", "weddingRole", "guestType", "rsvpStatus", "attendanceStatus", "mealChoice", "assignment"], "searchFields": ["displayName", "firstName", "lastName"], "filters": ["groupId", "rsvpStatus", "attendanceStatus", "unseated", "guestType"], "importFormats": ["plain_text", "csv", "tsv", "xlsx", "xlsm", "json"], "importSteps": ["upload_or_paste", "map_columns", "preview_valid_and_unresolved", "confirm_import"]},
+      "groups": {"entity": "Group", "sections": ["group_list", "color_legend", "members", "group_preferences"]},
+      "venue_editor": {"entities": ["Venue", "Table", "Chair", "Amenity"], "sections": ["scaled_canvas", "grid_and_dimensions", "object_palette", "selected_object_properties", "chair_suitability", "overlap_warnings"], "tableShapes": "tableShape", "amenityTypes": "amenityType"},
+      "rule_ledger": {"entity": "SeatingRule", "sections": ["rule_form", "natural_language_input", "interpretation_review", "requirements", "conflicts", "clarifications"], "filters": ["status", "type", "guest", "mandatory"]},
+      "seating_editor": {"entities": ["Assignment", "Proposal", "Violation"], "sections": ["unseated_guest_queue", "seating_canvas", "table_details", "guest_details", "pin_list", "conflict_gauge", "solver_progress", "proposal_comparison"], "mapModes": ["group", "attendance", "fit"], "proposalColumns": ["guest", "old_table", "old_chair", "new_table", "new_chair", "reason", "attendance", "meal_changes"], "solverStatuses": "solveStatus"},
+      "attendance": {"entity": "Guest", "sections": ["attendance_totals", "search", "color_coded_tables", "guest_check_in", "replacement_candidates"], "filters": ["attendanceStatus", "groupId", "table"]},
+      "print_studio": {"entity": "Document", "sections": ["revision_selector", "audience", "document_type", "layout_options", "preview", "export"], "paperSizes": ["Letter", "A4", "A3", "A2", "A1"], "orientations": ["portrait", "landscape"], "labelDrafts": true},
+      "activity_log": {"entity": "Activity", "sections": ["activity_timeline", "checkpoints", "restore_preview", "undo_redo"]}
+    },
+    "sharedComponents": {
+      "guestEditor": {"fields": ["displayName", "firstName", "lastName", "groupId", "guestType", "weddingRole", "rsvpStatus", "attendanceStatus", "mealChoice", "dietaryInstructions", "warmthNeed", "wheelchairRequired", "highchairRequired", "accessibilityNotes", "plannerNotes", "pronouns", "genderMarker"]},
+      "chairEditor": {"fields": ["label", "warmth", "wheelchairSuitability", "highchairSuitability", "suitabilityConfirmedBy", "suitabilityConfirmedAt", "notes"]},
+      "proposalReview": {"showAdditionsAndDeparturesSeparately": true, "showReasonsAndMealChanges": true, "showSolverStatusAndProofScope": true, "requireCurrentRevision": true},
+      "assistantDrawer": {"sections": ["available_actions", "conversation", "progress", "clarifications", "proposed_changes", "activity"], "announceBeforeMutation": true, "showMode": true, "allowCancel": true},
+      "practiceGuide": {"steps": ["seat_a_guest", "create_a_conflict", "repair_the_conflict"], "supportsPauseSkipReplay": true, "labelSampleDataAndSimulatedAI": true}
+    },
+    "actionPolicies": {
+      "sharedCommandLayer": true,
+      "revalidateOnExecution": true,
+      "confirmActions": ["delete_guest", "remove_table", "clear_seating", "reset_plan", "restore_checkpoint", "release_pinned_chair"],
+      "eligibility": {
+        "generate_seating": ["at_least_one_confirmed_guest", "at_least_one_chair", "no_unresolved_mandatory_rules"],
+        "repair_seating": ["approved_revision_exists", "at_least_one_chair", "no_unresolved_mandatory_rules"],
+        "review_proposal": ["proposal_exists"],
+        "accept_proposal": ["proposal_base_revision_is_current", "candidate_passes_hard_validation"],
+        "finalize_plan": ["all_confirmed_guests_seated", "no_mandatory_violations", "no_unresolved_instructions"],
+        "export_document": ["document_has_content"]
+      }
+    },
+    "emptyStates": {"events": "Create an event or try a practice wedding.", "guests": "Add guests or import a list to begin.", "tables": "Add tables and confirm the suitability of their chairs.", "rules": "Add a rule when guests must sit together or apart.", "proposals": "Generate or repair seating to review a proposal."}
+  },
+  "workflowModel": {
+    "solver": {
+      "hardConstraints": ["confirmed_guest_exactly_one_eligible_chair", "chair_at_most_one_guest", "confirmed_chair_suitability", "pinned_chair", "together_transitivity", "apart", "distribution", "fixed_and_role_rules"],
+      "initialObjectives": ["feasibility", "preferences_and_social_fit"],
+      "repairObjectivesInOrder": ["minimize_continuing_guest_table_moves", "minimize_continuing_guest_chair_changes", "improve_preferences_within_move_limits"],
+      "excludedFromMoveCounts": ["new_arrivals", "departures"], "requireChairLevelValidation": true, "recordStatusAndProofScope": true
+    },
+    "socialFit": {"optional": true, "missingData": "unknown", "pairSimilarity": "cosine_similarity_of_interest_tag_vectors", "socialScore": "0.6 * lowest_guest_fit + 0.4 * average_table_cohesion - avoidably_isolated_fraction", "baseline": "seeded_random_under_same_hard_rules", "sendGuestNamesToInterestProvider": false},
+    "assistant": {"optional": true, "sharedValidatedCommands": true, "requireHumanApprovalForProposals": true, "pauseForRequiredClarifications": true, "allowManualPlanningWithoutModel": true},
+    "storage": {"localDraftWithoutSignIn": true, "sharedPlanningAvailable": false, "autosave": true, "immutableApprovedRevisions": true},
+    "targetArchitecture": {"frontendHosting": "AWS Amplify", "workflowOrchestration": "AWS Step Functions", "compute": "AWS Lambda", "deploymentResourcesDefinedHere": false}
+  }
+}

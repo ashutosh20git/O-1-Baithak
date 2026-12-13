@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+coverage/
+.next/
+.npm-cache/
+__pycache__/
+.pytest_cache/
+.venv/
+.aws-sam/

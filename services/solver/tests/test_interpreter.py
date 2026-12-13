@@ -1,0 +1,25 @@
+import json
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from baithak.ai import interpret
+
+class FakeBedrock:
+    def __init__(self, payload): self.payload = payload
+    def converse(self, **kwargs):
+        assert kwargs['inferenceConfig']['maxTokens'] == 2048
+        return {'stopReason':'end_turn', 'output':{'message':{'content':[{'text':json.dumps(self.payload)}]}}}
+
+def test_ai_suggestions_require_review_and_reject_unknown_ids():
+    plan = {'requirements':'Separate Raj and Amit', 'guests':[{'id':'a','name':'Raj'}, {'id':'b','name':'Amit'}], 'tables':[]}
+    payload = {'rules':[{'type':'apart','guests':['a','b']}, {'type':'apart','guests':['a','fake']}], 'guestNeeds':[], 'unresolved':[]}
+    result = interpret(plan, FakeBedrock(payload), 'test-model')
+    assert result['status'] == 'review_required'
+    assert result['rules'] == [{'type':'apart','guests':['a','b']}]
+    assert len(result['unresolved']) == 1
+
+def test_ambiguous_first_name_never_silently_resolves():
+    plan = {'requirements':'Separate Raj and Amit', 'guests':[{'id':'a','name':'Raj Mehta'}, {'id':'b','name':'Raj Sharma'}, {'id':'c','name':'Amit'}], 'tables':[]}
+    result = interpret(plan, FakeBedrock({'rules':[{'type':'apart','guests':['a','c']}], 'guestNeeds':[], 'unresolved':[]}), 'test-model')
+    assert result['rules'] == []
+    assert any('Clarify which raj' in message for message in result['unresolved'])

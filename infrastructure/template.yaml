@@ -1,0 +1,181 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: ShaadiBaithak private document ingestion foundation
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Description: Exact frontend origin allowed to call the ingestion endpoint
+  BedrockModelArn:
+    Type: String
+    Default: ''
+    Description: Optional Bedrock model or inference profile ARN for reviewed instruction suggestions
+Conditions:
+  HasBedrockModel: !Not [!Equals [!Ref BedrockModelArn, '']]
+Resources:
+  DocumentBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+  DocumentBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DocumentBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireSecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt DocumentBucket.Arn
+              - !Sub '${DocumentBucket.Arn}/*'
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+  IngestionApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowMethods: [POST, OPTIONS]
+        AllowHeaders: [Content-Type]
+  IngestionFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      CodeUri: ../
+      Handler: lambda.handler
+      Runtime: nodejs22.x
+      Timeout: 30
+      MemorySize: 512
+      Environment:
+        Variables:
+          S3_BUCKET: !Ref DocumentBucket
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${DocumentBucket.Arn}/documents/*'
+      Events:
+        Upload:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/documents
+            Method: POST
+            PayloadFormatVersion: '2.0'
+        Preflight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/documents
+            Method: OPTIONS
+            PayloadFormatVersion: '2.0'
+  ImportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../services/solver/
+      Handler: lambda_handler.handler
+      Runtime: python3.12
+      Timeout: 30
+      MemorySize: 512
+      Environment:
+        Variables:
+          S3_BUCKET: !Ref DocumentBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${DocumentBucket.Arn}/documents/*'
+      Events:
+        Import:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/import
+            Method: POST
+            PayloadFormatVersion: '2.0'
+  SeatingWorker:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../services/solver/
+      Handler: workflow_handler.handler
+      Runtime: python3.12
+      Timeout: 120
+      MemorySize: 3008
+      Environment:
+        Variables:
+          S3_BUCKET: !Ref DocumentBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${DocumentBucket.Arn}/plans/*'
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${DocumentBucket.Arn}/proposals/*'
+  InterpretationFunction:
+    Type: AWS::Serverless::Function
+    Condition: HasBedrockModel
+    Properties:
+      CodeUri: ../services/solver/
+      Handler: lambda_handler.handler
+      Runtime: python3.12
+      Timeout: 60
+      MemorySize: 512
+      Environment:
+        Variables:
+          BEDROCK_MODEL_ID: !Ref BedrockModelArn
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource: !Ref BedrockModelArn
+      Events:
+        Interpret:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/interpret
+            Method: POST
+            PayloadFormatVersion: '2.0'
+  SeatingWorkflow:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      Definition:
+        StartAt: Solve
+        States:
+          Solve:
+            Type: Task
+            Resource: arn:aws:states:::lambda:invoke
+            Parameters:
+              FunctionName: !GetAtt SeatingWorker.Arn
+              'Payload.$': '$'
+            OutputPath: '$.Payload'
+            End: true
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref SeatingWorker
+Outputs:
+  DocumentsBucket:
+    Value: !Ref DocumentBucket
+  IngestionUrl:
+    Value: !Sub 'https://${IngestionApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/api/documents'
+  SeatingWorkflowArn:
+    Value: !Ref SeatingWorkflow

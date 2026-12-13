@@ -1,0 +1,11 @@
+{
+  "Comment": "Connectivity smoke test only; this is not the wedding seating solver.",
+  "StartAt": "EmulatorReachable",
+  "States": {
+    "EmulatorReachable": {
+      "Type": "Pass",
+      "Result": {"status": "floci-step-functions-ready"},
+      "End": true
+    }
+  }
+}
