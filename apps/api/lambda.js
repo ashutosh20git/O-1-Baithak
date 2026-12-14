@@ -2,12 +2,14 @@ import { createIngestionHandler, MAX_REQUEST_BYTES } from '@baithak/ingestion';
 import { loadConfig } from '@baithak/config';
 import { createStorage } from '@baithak/storage';
 
-let handle;
 export async function handler(event) {
-  if (!handle) {
-    const config = loadConfig();
-    handle = createIngestionHandler({ storage: createStorage(config), ...config });
-  }
+  const owner = event.requestContext?.authorizer?.jwt?.claims?.sub;
+  if (!owner) return { statusCode: 401, body: '' };
+  const config = loadConfig();
+  const storage = createStorage(config);
+  const handle = createIngestionHandler({ ...config, storage: {
+    uploadFile: file => storage.uploadFile({ ...file, key: file.key.replace('documents/', `documents/${owner}/`) }),
+  } });
   const method = event.requestContext?.http?.method || event.httpMethod || 'GET';
   const path = event.rawPath || event.path || '/';
   if (path !== '/api/documents') return { statusCode: 404, body: '' };

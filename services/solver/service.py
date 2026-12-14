@@ -9,7 +9,7 @@ from neighbors import audit
 from baithak.ai import interpret
 from venue_options import compare
 
-def dispatch(path, body):
+def dispatch(path, body, *, owner=None):
     if path == '/api/solve':
         return 200, solve(body, seconds=20)
     if path == '/api/social':
@@ -26,7 +26,8 @@ def dispatch(path, body):
         if not re.fullmatch(r'documents/\d{4}/\d{2}/[0-9a-f-]{36}\.(?:xlsx|xlsm|csv|tsv|json|txt|docx|pdf|doc|xls)', key):
             return 400, {'error': 'Invalid document reference.'}
         storage = Storage(os.environ.get('S3_BUCKET', 'baithak-documents-local'))
-        data = storage.read(key, 4 * 1024 * 1024 + 1)
+        storage_key = key.replace('documents/', f'documents/{owner}/', 1) if owner else key
+        data = storage.read(storage_key, 4 * 1024 * 1024 + 1)
         if len(data) > 4 * 1024 * 1024: return 413, {'error': 'Document exceeds the import limit.'}
         return 200, extract(data, key)
     return 404, {'error': 'Not found.'}

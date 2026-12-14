@@ -1,0 +1,48 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Baithak deployment artifacts and static hosting
+Resources:
+  Artifacts:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+  SolverRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      ImageTagMutability: IMMUTABLE
+      RepositoryPolicyText:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+            Condition:
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:baithak-*'
+  Website:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: baithak
+      Platform: WEB
+  Main:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt Website.AppId
+      BranchName: main
+      EnableAutoBuild: false
+      Stage: PRODUCTION
+Outputs:
+  ArtifactBucket:
+    Value: !Ref Artifacts
+  Repository:
+    Value: !Ref SolverRepository
+  AmplifyAppId:
+    Value: !GetAtt Website.AppId

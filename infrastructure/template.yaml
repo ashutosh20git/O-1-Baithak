@@ -2,6 +2,9 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: ShaadiBaithak private document ingestion foundation
 Parameters:
+  SolverImage:
+    Type: String
+    Description: Private ECR image URI with immutable tag or digest
   AllowedOrigin:
     Type: String
     Description: Exact frontend origin allowed to call the ingestion endpoint
@@ -12,6 +15,65 @@ Parameters:
 Conditions:
   HasBedrockModel: !Not [!Equals [!Ref BedrockModelArn, '']]
 Resources:
+  Drafts:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: owner
+          AttributeType: S
+      KeySchema:
+        - AttributeName: owner
+          KeyType: HASH
+  DraftFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: drafts/
+      Handler: index.handler
+      Runtime: python3.12
+      Timeout: 10
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE: !Ref Drafts
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt Drafts.Arn
+      Events:
+        Draft:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/draft
+            Method: POST
+  PlannerPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+  PlannerDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub 'baithak-${AWS::AccountId}-${AWS::Region}'
+      UserPoolId: !Ref PlannerPool
+  PlannerClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref PlannerPool
+      GenerateSecret: false
+      SupportedIdentityProviders: [COGNITO]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      CallbackURLs: [!Sub '${AllowedOrigin}/']
+      LogoutURLs: [!Sub '${AllowedOrigin}/']
+      PreventUserExistenceErrors: ENABLED
   DocumentBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -47,17 +109,27 @@ Resources:
   IngestionApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+      Auth:
+        DefaultAuthorizer: Planner
+        Authorizers:
+          Planner:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PlannerPool}'
+              audience: [!Ref PlannerClient]
+            AuthorizationScopes: [openid]
       CorsConfiguration:
         AllowOrigins:
           - !Ref AllowedOrigin
         AllowMethods: [POST, OPTIONS]
-        AllowHeaders: [Content-Type]
+        AllowHeaders: [Content-Type, Authorization]
   IngestionFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: makefile
     Properties:
-      CodeUri: ../
+      CodeUri: ../.aws-sam/ingestion/
       Handler: lambda.handler
       Runtime: nodejs22.x
       Timeout: 30
@@ -79,19 +151,43 @@ Resources:
             Path: /api/documents
             Method: POST
             PayloadFormatVersion: '2.0'
-        Preflight:
+  SolverFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      ImageUri: !Ref SolverImage
+      Timeout: 30
+      MemorySize: 3008
+      Events:
+        solve:
           Type: HttpApi
           Properties:
             ApiId: !Ref IngestionApi
-            Path: /api/documents
-            Method: OPTIONS
-            PayloadFormatVersion: '2.0'
+            Path: /api/solve
+            Method: POST
+        social:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/social
+            Method: POST
+        neighboraudit:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/neighbor-audit
+            Method: POST
+        venueoptions:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/venue-options
+            Method: POST
   ImportFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ../services/solver/
-      Handler: lambda_handler.handler
-      Runtime: python3.12
+      PackageType: Image
+      ImageUri: !Ref SolverImage
       Timeout: 30
       MemorySize: 512
       Environment:
@@ -113,9 +209,10 @@ Resources:
   SeatingWorker:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ../services/solver/
-      Handler: workflow_handler.handler
-      Runtime: python3.12
+      PackageType: Image
+      ImageUri: !Ref SolverImage
+      ImageConfig:
+        Command: [workflow_handler.handler]
       Timeout: 120
       MemorySize: 3008
       Environment:
@@ -129,23 +226,43 @@ Resources:
             - Effect: Allow
               Action: s3:PutObject
               Resource: !Sub '${DocumentBucket.Arn}/proposals/*'
-  InterpretationFunction:
-    Type: AWS::Serverless::Function
-    Condition: HasBedrockModel
+  InterpretationJobs:
+    Type: AWS::DynamoDB::Table
     Properties:
-      CodeUri: ../services/solver/
-      Handler: lambda_handler.handler
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: job
+          AttributeType: S
+      KeySchema:
+        - AttributeName: job
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires
+        Enabled: true
+  InterpretationApi:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../services/solver/baithak/
+      Handler: ai_jobs.handler
       Runtime: python3.12
-      Timeout: 60
-      MemorySize: 512
+      Timeout: 12
+      MemorySize: 256
       Environment:
         Variables:
-          BEDROCK_MODEL_ID: !Ref BedrockModelArn
+          WORKER: !Ref InterpretationWorker
+          JOBS: !Ref InterpretationJobs
+          ROUTING: /baithak/ai/routing
       Policies:
         - Statement:
             - Effect: Allow
-              Action: bedrock:InvokeModel
-              Resource: !Ref BedrockModelArn
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/baithak/ai/routing'
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt InterpretationJobs.Arn
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !GetAtt InterpretationWorker.Arn
       Events:
         Interpret:
           Type: HttpApi
@@ -154,6 +271,34 @@ Resources:
             Path: /api/interpret
             Method: POST
             PayloadFormatVersion: '2.0'
+  InterpretationWorker:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../services/solver/baithak/
+      Handler: ai_jobs.worker
+      Runtime: python3.12
+      Timeout: 125
+      MemorySize: 512
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+        MaximumEventAgeInSeconds: 60
+      Environment:
+        Variables:
+          JOBS: !Ref InterpretationJobs
+          GEMINI_KEY_PARAMETER: /baithak/ai/gemini-key
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/baithak/ai/gemini-key'
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt InterpretationJobs.Arn
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-pro-v1:0'
+                - !If [HasBedrockModel, !Ref BedrockModelArn, !Ref 'AWS::NoValue']
   SeatingWorkflow:
     Type: AWS::Serverless::StateMachine
     Properties:
@@ -172,7 +317,47 @@ Resources:
       Policies:
         - LambdaInvokePolicy:
             FunctionName: !Ref SeatingWorker
+  ApiErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Baithak API server errors in a five-minute window
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref IngestionApi
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  WorkflowFailures:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Baithak seating workflow failed
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions:
+        - Name: StateMachineArn
+          Value: !Ref SeatingWorkflow
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
 Outputs:
+  PoolId:
+    Value: !Ref PlannerPool
+  ClientId:
+    Value: !Ref PlannerClient
+  Issuer:
+    Value: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PlannerPool}'
+  LoginDomain:
+    Value: !Sub 'https://${PlannerDomain}.auth.${AWS::Region}.amazoncognito.com'
+  SolverUrl:
+    Value: !Sub 'https://${IngestionApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   DocumentsBucket:
     Value: !Ref DocumentBucket
   IngestionUrl:

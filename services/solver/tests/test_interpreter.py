@@ -3,6 +3,24 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from baithak.ai import interpret
+import pytest
+
+def test_gemini_opt_in_and_validation(monkeypatch):
+    monkeypatch.setenv('GEMINI_MODEL_ID', 'gemini-3.5-flash-lite')
+    plan = {'requirements': 'Separate A and B', 'guests': [
+        {'id':'a','name':'A','email':'private@example.invalid'}, {'id':'b','name':'B'}]}
+    def fake(model, payload):
+        assert model == 'gemini-3.5-flash-lite'
+        assert 'private@example.invalid' not in payload
+        return json.dumps({'rules':[{'type':'apart','guests':['a','b']},
+            {'type':'apart','guests':['a','unknown']}], 'guestNeeds':[], 'unresolved':[]})
+    monkeypatch.setattr('baithak.ai._gemini', fake)
+    with pytest.raises(ValueError, match='Confirm sharing'):
+        interpret(plan)
+    result = interpret({**plan, 'interpretationProvider':'gemini'})
+    assert result['status'] == 'review_required'
+    assert result['rules'] == [{'type':'apart','guests':['a','b']}]
+    assert result['unresolved']
 
 class FakeBedrock:
     def __init__(self, payload): self.payload = payload
