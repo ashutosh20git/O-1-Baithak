@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canAcceptProposal, requirementInputs } from '../components/planner-logic.mjs';
+import { applyMessages, canAcceptProposal, requirementInputs } from '../components/planner-logic.mjs';
 
 test('a proposal cannot overwrite a newer pin or another draft edit', () => {
   const proposal = { baseRevision: 4 };
@@ -16,4 +16,14 @@ test('rule acknowledgement depends on seating inputs but not check-in', () => {
   assert.equal(requirementInputs(checkIn), input);
   const pin = structuredClone(plan); pin.guests[0].pin = 'c';
   assert.notEqual(requirementInputs(pin), input);
+});
+
+test('chat appends only new messages and preserves planner edits', () => {
+  const first = applyMessages({ revision: 2, requirements: 'Original' }, ['Together']);
+  assert.equal(first.requirements, 'Original\nTogether');
+  assert.equal(first.revision, 3);
+  assert.equal(first.requirementsResolved, false);
+  const edited = { ...first, requirements: 'Edited', requirementsResolved: true };
+  assert.equal(applyMessages(edited, ['Together']), edited);
+  assert.equal(applyMessages(edited, ['Together', 'Warm seats']).requirements, 'Edited\nWarm seats');
 });

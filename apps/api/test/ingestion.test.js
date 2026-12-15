@@ -66,3 +66,30 @@ test('stores and retrieves the exact bytes from local Floci S3', { skip: process
     s3.destroy();
   }
 });
+
+test('accepts 25 MiB and signs only the specified owner key and exact length', async t => {
+  assert.equal(MAX_DOCUMENT_BYTES, 25 * 1024 * 1024);
+  const local = createIngestionHandler({bucket:'test',allowedOrigin:'http://localhost:3000',storage:{uploadFile:async ({bytes}) => {
+    assert.equal(bytes.length,MAX_DOCUMENT_BYTES);
+  }}});
+  assert.equal((await local(upload('list.csv',Buffer.alloc(MAX_DOCUMENT_BYTES,65)))).status,201);
+  const original = process.env;
+  process.env = {...original,AWS_ACCESS_KEY_ID:'test',AWS_SECRET_ACCESS_KEY:'test',AWS_REGION:'us-east-1',
+    S3_BUCKET:'test-private-bucket',ALLOWED_ORIGIN:'https://test.invalid'};
+  t.after(()=>{process.env=original;});
+  const { handler } = await import('../lambda.js');
+  const prepare = sizeBytes => handler({
+    rawPath:'/api/documents',requestContext:{http:{method:'POST'},authorizer:{jwt:{claims:{sub:'test-owner'}}}},
+    headers:{'content-type':'application/json',origin:'https://test.invalid'},
+    body:JSON.stringify({action:'prepare',fileName:'guest-list.csv',sizeBytes})
+  });
+  assert.equal((await prepare(MAX_DOCUMENT_BYTES+1)).statusCode,413);
+  const response = await prepare(MAX_DOCUMENT_BYTES);
+  assert.equal(response.statusCode,200);
+  const {upload:post,key} = JSON.parse(response.body);
+  assert.equal(post.fields.key,key.replace('documents/','documents/test-owner/'));
+  const policy = JSON.parse(Buffer.from(post.fields.Policy,'base64'));
+  assert(policy.conditions.some(c=>c.key===post.fields.key));
+  assert.deepEqual(policy.conditions.find(Array.isArray),['content-length-range',MAX_DOCUMENT_BYTES,MAX_DOCUMENT_BYTES]);
+  assert.equal(post.fields['x-amz-server-side-encryption'],'AES256');
+});

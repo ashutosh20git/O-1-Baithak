@@ -10,8 +10,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 if __package__:
     from .ai import interpret
+    from .limits import MAX_GUESTS, MAX_TABLES
 else:
     from ai import interpret
+    from limits import MAX_GUESTS, MAX_TABLES
 
 
 def reply(code, value):
@@ -59,11 +61,15 @@ def handler(event, context):
             return reply(409, {'error': 'The AI provider changed. Review it and try again.'})
         plan = {k: data[k] for k in ('interpretationProvider', 'requirements', 'guests', 'tables')}
         if (not isinstance(plan['requirements'], str) or not 1 <= len(plan['requirements'].strip()) <= 10000
-                or not isinstance(plan['guests'], list) or len(plan['guests']) > 1000
-                or not isinstance(plan['tables'], list) or len(plan['tables']) > 200):
+                or not isinstance(plan['guests'], list) or len(plan['guests']) > MAX_GUESTS
+                or not isinstance(plan['tables'], list) or len(plan['tables']) > MAX_TABLES):
             return reply(400, {'error': 'Invalid seating request.'})
         for group, fields in [('guests', ('id','name','family')), ('tables', ('id','name'))]:
             plan[group] = [{key: row.get(key, '') for key in fields} for row in plan[group]]
+        if 'conversation' in data:
+            if not isinstance(data['conversation'], dict):
+                return reply(400, {'error':'Invalid conversation.'})
+            plan['conversation'] = data['conversation']
         return enqueue(owner, {'route': route, 'plan': plan})
     except (AttributeError, KeyError, TypeError, ValueError):
         return reply(400, {'error': 'Invalid request or model configuration.'})
@@ -71,8 +77,8 @@ def handler(event, context):
 
 def enqueue(owner, work):
     job = uuid.uuid4().hex
-    payload = json.dumps({'job': owner + '/' + job, **work}, ensure_ascii=False).encode()
-    if len(payload) > 240000:
+    payload = json.dumps({'job': owner + '/' + job, **work}, ensure_ascii=False, separators=(',',':')).encode()
+    if len(payload) > 1024 * 1024:
         return reply(413, {'error': 'The request is too large for AI interpretation.'})
     boto3.client('lambda').invoke(FunctionName=os.environ['WORKER'], InvocationType='Event', Payload=payload)
     return reply(202, {'job': job})
@@ -80,7 +86,7 @@ def enqueue(owner, work):
 
 def worker(event, context):
     route = event['route']
-    failure = {'error': 'AI interpretation is unavailable. Add rules manually or try again later.'}
+    failure = {'error': 'I could not read the seating details. Please retry or rephrase the last message.'}
     result = failure
     for i, model in enumerate(route['models']):
         try:

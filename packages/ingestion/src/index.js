@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 
-export const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_MIB } from '@baithak/config/limits';
+export { MAX_DOCUMENT_BYTES };
+const limitMessage = `The document limit is ${MAX_DOCUMENT_MIB} MiB.`;
 export const MAX_REQUEST_BYTES = MAX_DOCUMENT_BYTES + 128 * 1024;
 
 const formats = {
@@ -27,6 +29,11 @@ function matchesSignature(bytes, kind) {
   return bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
 }
 
+function objectKey(extension) {
+  const now = new Date();
+  return `documents/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}${extension}`;
+}
+
 export function createIngestionHandler({ storage, bucket, allowedOrigin }) {
   if (!bucket) throw new Error('S3_BUCKET is required');
   return async function handle(request) {
@@ -39,9 +46,22 @@ export function createIngestionHandler({ storage, bucket, allowedOrigin }) {
     };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method !== 'POST') return withCors(error(405, 'Use POST with a multipart form containing one file field.'));
+    // Only the hosted, authenticated adapter exposes direct uploads.
+    if (storage.prepareUpload && request.headers.get('content-type')?.split(';')[0] === 'application/json') {
+      const data = await request.json().catch(() => null);
+      if (data?.action !== 'prepare' || typeof data.fileName !== 'string' || !Number.isSafeInteger(data.sizeBytes) || data.sizeBytes < 1)
+        return withCors(error(400, 'Provide the name and size of a nonempty guest list.'));
+      if (data.sizeBytes > MAX_DOCUMENT_BYTES) return withCors(error(413, limitMessage));
+      const extension = extname(data.fileName).toLowerCase();
+      const format = formats[extension];
+      if (!format || format.signature === 'ole') return withCors(error(415, 'Unsupported guest list format.'));
+      const key = objectKey(extension);
+      const upload = await storage.prepareUpload({ bucket, key, sizeBytes: data.sizeBytes, contentType: format.mime });
+      return withCors(Response.json({ key, upload }, { headers: { 'Cache-Control': 'no-store' } }));
+    }
     if (!request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data;')) return withCors(error(415, 'Expected multipart/form-data.'));
     const declaredLength = Number(request.headers.get('content-length'));
-    if (declaredLength > MAX_REQUEST_BYTES) return withCors(error(413, 'Request is too large; the document limit is 4 MiB.'));
+    if (declaredLength > MAX_REQUEST_BYTES) return withCors(error(413, limitMessage));
     let form;
     try { form = await request.formData(); }
     catch { return withCors(error(400, 'The multipart form could not be read.')); }
@@ -49,14 +69,13 @@ export function createIngestionHandler({ storage, bucket, allowedOrigin }) {
     if (fields.length !== 1 || fields[0][0] !== 'file' || !(fields[0][1] instanceof File)) return withCors(error(400, 'Send exactly one file in the file field.'));
     const file = fields[0][1];
     if (!file.size) return withCors(error(400, 'The document is empty.'));
-    if (file.size > MAX_DOCUMENT_BYTES) return withCors(error(413, 'The document limit is 4 MiB.'));
+    if (file.size > MAX_DOCUMENT_BYTES) return withCors(error(413, limitMessage));
     const extension = extname(file.name).toLowerCase();
     const format = formats[extension];
     if (!format) return withCors(error(415, 'Supported formats: PDF, DOC, DOCX, XLS, XLSX, XLSM, CSV, TSV, TXT and JSON.'));
     const bytes = Buffer.from(await file.arrayBuffer());
     if (!matchesSignature(bytes, format.signature)) return withCors(error(415, 'The document contents do not match the selected file format.'));
-    const now = new Date();
-    const key = `documents/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}${extension}`;
+    const key = objectKey(extension);
     try {
       await storage.uploadFile({ bucket, key, bytes, contentType: format.mime });
     } catch (cause) {

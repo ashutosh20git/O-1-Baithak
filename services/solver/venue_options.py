@@ -1,4 +1,5 @@
 """Evaluate planner-supplied chair changes against the approved seating baseline."""
+from baithak.limits import MAX_CHAIRS
 import copy
 from solver import solve
 
@@ -10,7 +11,7 @@ def compare(plan, options, seconds=15):
         if not isinstance(option, dict) or not isinstance(option.get('label'), str) or len(option['label']) > 120: raise ValueError('Each option needs a short label.')
         if not isinstance(option.get('resources', ''), str) or len(option.get('resources', '')) > 200: raise ValueError('Invalid resource description.')
         changes = option.get('chairOverrides', [])
-        if not isinstance(changes, list) or len(changes) > 1500: raise ValueError('Invalid chair changes.')
+        if not isinstance(changes, list) or len(changes) > MAX_CHAIRS: raise ValueError('Invalid chair changes.')
         seen = set()
         for change in changes:
             if not isinstance(change, dict) or change.get('chairId') not in available or change['chairId'] in seen or set(change) != {'chairId', 'warm'} or type(change['warm']) is not bool:

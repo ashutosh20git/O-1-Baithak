@@ -54,8 +54,8 @@ export function browserDictation(Recognition, language, append, status, done, lo
     finished = true;
     detach(true);
     if (pending) append(pending);
-    done(message || (pending ? 'Check the last phrase before saving.' :
-      received ? 'Dictation added. Review the text before saving.' : errors['no-speech']), code);
+    done(message || (pending ? 'Check the last phrase before sending.' :
+      received ? 'Dictation added. Review the text before sending.' : errors['no-speech']), code);
   }
   function connect(retry) {
     const active = engine = new Recognition();
@@ -67,7 +67,7 @@ export function browserDictation(Recognition, language, append, status, done, lo
     active.onstart = () => {
       if (stopping) return;
       clearTimeout(timer);
-      status(local ? 'Listening on this device…' : retry ? 'Reconnected. Speak one phrase.' : 'Listening…');
+      status(local ? 'Listening on this device…' : retry ? 'Reconnected. Listening...' : 'Listening…');
     };
     active.onresult = event => {
       const { final, interim } = collectSpeech(event.results, event.resultIndex, seen);
@@ -75,7 +75,17 @@ export function browserDictation(Recognition, language, append, status, done, lo
       if (final) { received = true; append(final); }
       status(interim ? 'Listening… ' + interim : 'Listening…');
     };
+    function resume() {
+      if (stopping) return finish();
+      detach(false);
+      if (pending) { append(pending); pending = ''; received = true; }
+      status('Resuming dictation...');
+      timer = setTimeout(() => {
+        try { connect(false); } catch { finish('Could not resume dictation. Try again.'); }
+      }, 180);
+    }
     active.onerror = ({ error }) => {
+      if (error === 'no-speech') return resume();
       if (error === 'network' && !local && !retry && !stopping && !received && !pending) {
         detach(true);
         status('Reconnecting to browser speech…');
@@ -86,7 +96,7 @@ export function browserDictation(Recognition, language, append, status, done, lo
       }
       finish(errors[error] || 'Dictation stopped. Try again.', error);
     };
-    active.onend = () => finish();
+    active.onend = resume;
     timer = setTimeout(() => finish('Microphone did not start. Check site permissions.'), 20000);
     try { active.start(); } catch (error) { detach(true); throw error; }
   }

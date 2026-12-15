@@ -1,5 +1,7 @@
 """Bounded guest-list extraction. Source rows stay reviewable; no macros execute."""
 import csv
+from itertools import islice
+from .limits import MAX_GUESTS, MAX_DOCUMENT_BYTES
 import io
 import json
 import re
@@ -7,8 +9,8 @@ import uuid
 import zipfile
 from xml.etree import ElementTree as ET
 
-MAX_ROWS = 5000
-MAX_EXPANDED = 20 * 1024 * 1024
+MAX_ROWS = MAX_GUESTS
+MAX_EXPANDED = 64 * 1024 * 1024
 NS = {'x': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', 'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
 ALIASES = {
     'name': 'name', 'fullname': 'name', 'guestname': 'name', 'firstname': 'first', 'lastname': 'last',
@@ -58,15 +60,30 @@ def xlsx_rows(data):
         return rows
 
 def extract(data, filename):
+    if not data or len(data) > MAX_DOCUMENT_BYTES:
+        raise ValueError('Choose a nonempty guest list up to 25 MiB.')
     extension = filename.rsplit('.', 1)[-1].lower()
+    if extension in ('xlsx','xlsm','docx') and not zipfile.is_zipfile(io.BytesIO(data)):
+        raise ValueError('Invalid Word or Excel file.')
+    if extension == 'pdf' and not data.startswith(b'%PDF-'):
+        raise ValueError('Invalid PDF file.')
+    if extension in ('csv','tsv','txt','json') and b'\0' in data:
+        raise ValueError('Please upload a UTF-8 text file.')
     if extension in ('xlsx', 'xlsm'):
         rows = xlsx_rows(data)
     elif extension in ('csv', 'tsv', 'txt'):
         text = data.decode('utf-8-sig')
-        rows = list(csv.reader(io.StringIO(text), delimiter='\t' if extension == 'tsv' else ',')) if extension != 'txt' else [[line] for line in text.splitlines()]
+        source = io.StringIO(text)
+        del text
+        reader = ([line] for line in source) if extension == 'txt' else csv.reader(source, delimiter='\t' if extension == 'tsv' else ',')
+        try:
+            rows = list(islice(reader, MAX_ROWS + 2))
+        except csv.Error as exc:
+            raise ValueError('Invalid CSV or TSV data. Check the field sizes and separators.') from exc
     elif extension == 'json':
         parsed = json.loads(data.decode('utf-8-sig'))
         if not isinstance(parsed, list) or any(not isinstance(item, (dict, str)) for item in parsed): raise ValueError('JSON must contain an array of guest objects or names.')
+        if len(parsed) > MAX_ROWS: raise ValueError('The document exceeds the 5,000-row import limit.')
         if not parsed: return {'guests': [], 'unresolved': [], 'warnings': ['The file contains no rows.']}
         if all(isinstance(item, str) for item in parsed): rows = [[item] for item in parsed]
         elif all(isinstance(item, dict) for item in parsed):
@@ -90,6 +107,8 @@ def extract(data, filename):
     has_header = 'name' in headers or ('first' in headers and 'last' in headers)
     if not has_header and any(headers):
         return {'guests': [], 'unresolved': [{'row': 1, 'reason': 'A name column could not be identified.', 'values': rows[0]}], 'warnings': ['Add a Name column or provide one name per line.']}
+    if not has_header and len(rows) > MAX_ROWS:
+        raise ValueError('The document exceeds the 5,000-row import limit.')
     if not has_header and any(len(row) > 1 for row in rows):
         return {'guests': [], 'unresolved': [{'row': 1, 'reason': 'Column headings are required for multiple columns.', 'values': rows[0]}], 'warnings': []}
     guests, unresolved = [], []

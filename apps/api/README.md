@@ -1,6 +1,8 @@
 # Document ingestion API
 
-`POST /api/documents` accepts one `multipart/form-data` field named `file`, stores the document in S3 and returns an opaque storage key. Supported extensions are PDF, DOC, DOCX, XLS, XLSX, XLSM, CSV, TSV, TXT and JSON, up to **4 MiB per document**. The Python import service reads supported files separately; legacy binary DOC and XLS extraction is not implemented.
+`POST /api/documents` accepts one `multipart/form-data` field named `file`, stores the document in S3 and returns an opaque storage key. Supported extensions are PDF, DOC, DOCX, XLS, XLSX, XLSM, CSV, TSV, TXT and JSON, up to **25 MiB per document**. The Python import service reads supported files separately; legacy binary DOC and XLS extraction is not implemented.
+
+On AWS, for files over 4 MiB the authenticated client first sends JSON `{ "action": "prepare", "fileName": "list.csv", "sizeBytes": 5242880 }` to this endpoint. The response contains a short-lived S3 POST policy bound to the current user's generated key and exact byte count. Submit its fields and then the file to the returned URL, then import using the opaque key. The importer checks content on read. Local uploads use multipart for all sizes.
 
 The extension and basic container signature are checked, but these checks do not prove the file is valid, safe, or the claimed Word/Excel subtype. Treat stored documents as untrusted; macro-enabled files are not executed or scanned. The API stores objects with server-side encryption and an attachment disposition. Original filenames are returned to the caller but are not used as S3 keys.
 
@@ -35,6 +37,6 @@ Run `npm.cmd test` for unit tests. To include a temporary S3 bucket test against
 
 ## AWS deployment
 
-`infrastructure/template.yaml` defines a private encrypted S3 bucket and an API Gateway HTTP API backed by Lambda. Install dependencies and use `sam build` to package it, then configure the exact frontend origin and deploy in your AWS account. In AWS, use the Lambda execution role's temporary credentials; do not deploy the local `.env` or dummy Floci credentials. Set `S3_BUCKET` and `ALLOWED_ORIGIN`; leave `S3_ENDPOINT` unset for AWS. The SAM template has not been deployed or tested in AWS.
+`infrastructure/template.yaml` defines a private encrypted S3 bucket and an API Gateway HTTP API backed by Lambda. Install dependencies and use `sam build` to package it, then configure the exact frontend origin and deploy in your AWS account. In AWS, use the Lambda execution role's temporary credentials; do not deploy the local `.env` or dummy Floci credentials. Set `S3_BUCKET` and `ALLOWED_ORIGIN`; leave `S3_ENDPOINT` unset for AWS.
 
-The current endpoint has no authentication, as requested for this project. CORS restricts browser access but is not authentication and does not stop direct requests. Do not expose this endpoint to the public or use real guest documents until access control, abuse protection, document scanning, retention and privacy requirements have been addressed. The 4 MiB limit leaves room for API Gateway's base64 encoding and Lambda's synchronous request payload limit.
+The hosted API requires a valid Cognito access token. The local development endpoint has no authentication and should remain on loopback. The 4 MiB cutoff for inline uploads leaves room for API Gateway base64 encoding. Larger hosted uploads use the signed form described above.

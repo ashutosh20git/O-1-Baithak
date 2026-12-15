@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@baithak/config": "0.1.0",
+    "amazon-cognito-identity-js": "^10.0.2",
     "next": "^15.5.0",
-    "oidc-client-ts": "^3.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.180.0"

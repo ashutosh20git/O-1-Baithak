@@ -101,3 +101,21 @@ test('stop during a connection retry cancels the pending restart', async () => {
   assert.equal(starts, 1);
 });
 
+
+test('dictation survives pauses and browser session boundaries until stopped', async () => {
+  const engines = [], words = [];
+  class Recognition {
+    start() { engines.push(this); this.onstart(); }
+    stop() { this.onend(); }
+  }
+  const session = browserDictation(Recognition, 'hi-IN', text => words.push(text), () => {}, () => {});
+  engines[0].onresult({ results: [[{ transcript: 'First phrase' }]] });
+  engines[0].onend();
+  await new Promise(resolve => setTimeout(resolve, 240));
+  engines[1].onerror({ error: 'no-speech' });
+  await new Promise(resolve => setTimeout(resolve, 240));
+  engines[2].onresult({ results: [[{ transcript: 'Second phrase' }]] });
+  session.stop();
+  assert.deepEqual(words, ['First phrase', 'Second phrase']);
+  assert.equal(engines[2].onend, null);
+});

@@ -77,6 +77,12 @@ Resources:
   DocumentBucket:
     Type: AWS::S3::Bucket
     Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Ref AllowedOrigin]
+            AllowedMethods: [POST]
+            AllowedHeaders: [Content-Type]
+            MaxAge: 300
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
@@ -120,7 +126,7 @@ Resources:
             JwtConfiguration:
               issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PlannerPool}'
               audience: [!Ref PlannerClient]
-            AuthorizationScopes: [openid]
+            AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
       CorsConfiguration:
         AllowOrigins:
           - !Ref AllowedOrigin
@@ -189,7 +195,7 @@ Resources:
       PackageType: Image
       ImageUri: !Ref SolverImage
       Timeout: 30
-      MemorySize: 512
+      MemorySize: 1024
       Environment:
         Variables:
           S3_BUCKET: !Ref DocumentBucket

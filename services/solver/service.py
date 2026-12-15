@@ -2,6 +2,7 @@
 import os
 import re
 from baithak.storage import Storage
+from baithak.limits import MAX_DOCUMENT_BYTES
 from baithak.ingestion import extract
 from solver import solve
 from social import score
@@ -17,6 +18,10 @@ def dispatch(path, body, *, owner=None):
     if path == '/api/neighbor-audit':
         return 200, audit(body)
     if path == '/api/interpret':
+        if body.get('action') == 'config':
+            model = os.getenv('GEMINI_MODEL_ID') or os.getenv('BEDROCK_MODEL_ID')
+            return 200, {'provider': 'gemini' if os.getenv('GEMINI_MODEL_ID') else 'bedrock',
+                         'models': [model] if model else []}
         result = interpret(body)
         return (503 if result['status'] == 'unavailable' else 200), result
     if path == '/api/venue-options':
@@ -27,7 +32,7 @@ def dispatch(path, body, *, owner=None):
             return 400, {'error': 'Invalid document reference.'}
         storage = Storage(os.environ.get('S3_BUCKET', 'baithak-documents-local'))
         storage_key = key.replace('documents/', f'documents/{owner}/', 1) if owner else key
-        data = storage.read(storage_key, 4 * 1024 * 1024 + 1)
-        if len(data) > 4 * 1024 * 1024: return 413, {'error': 'Document exceeds the import limit.'}
+        data = storage.read(storage_key, MAX_DOCUMENT_BYTES + 1)
+        if len(data) > MAX_DOCUMENT_BYTES: return 413, {'error': 'Document exceeds the import limit.'}
         return 200, extract(data, key)
     return 404, {'error': 'Not found.'}

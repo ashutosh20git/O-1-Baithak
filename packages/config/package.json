@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.js",
+    "./limits": "./src/limits.js",
     "./i18n": "./src/i18n.js"
   },
   "scripts": {

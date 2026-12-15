@@ -4,7 +4,7 @@ import { loadConfig } from '@baithak/config';
 import { createStorage } from '@baithak/storage';
 
 const config = loadConfig();
-const handle = createIngestionHandler({ storage: createStorage(config), ...config });
+const handle = createIngestionHandler({ storage: { uploadFile: createStorage(config).uploadFile }, ...config });
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://localhost:${config.port}`);
@@ -13,7 +13,7 @@ createServer(async (req, res) => {
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_REQUEST_BYTES) { res.writeHead(413, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Request is too large; the document limit is 4 MiB.' })); return; }
+      if (size > MAX_REQUEST_BYTES) { res.writeHead(413, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Request is too large.' })); return; }
       chunks.push(chunk);
     }
     const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks);

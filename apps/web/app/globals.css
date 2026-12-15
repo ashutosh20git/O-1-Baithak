@@ -59,11 +59,13 @@
   .enter-plan {height:36px; font-size:13px; top:90%}
   .locale-picker {min-height:32px;font-size:12px}
 }
-.requirements-page .requirements-header,.planner .planner-header {
+.planner .planner-header {
   background:linear-gradient(120deg,#42000b,#7c131c 60%,#49050c);
   border-bottom:2px solid #c69249; color:#ffe8b5;
 }
-.requirements-header .requirements-brand,.requirements-header .requirements-home,
 .planner-header .planner-logo,.planner-header .planner-link,.planner-header .planner-local { color:#ffedcd }
-.requirements-page .requirements-card,.planner .planner-panel { border-radius:18px; box-shadow:0 12px 42px #67141908 }
-.requirements-page .flow-button,.planner .planner-primary { border-radius:40px }
+.planner .planner-panel { border-radius:18px; box-shadow:0 12px 42px #67141908 }
+.planner .planner-primary { border-radius:40px }
+
+.locale-picker.login-link { left:max(3vw,env(safe-area-inset-left)); right:auto }
+.login-link .account-action { border:0; padding:0 }

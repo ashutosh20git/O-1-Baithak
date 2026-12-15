@@ -1,26 +1,38 @@
 """Chair-level CP-SAT seating model. Mandatory constraints are never weighted."""
 from collections import defaultdict
 from ortools.sat.python import cp_model
+from baithak.limits import MAX_GUESTS, MAX_CHAIRS
 
 def initial_solution(guests, tables, rules, pins, suitable, seconds):
     """Find table assignments with Hall constraints, then match actual chairs."""
     model = cp_model.CpModel()
+    # Unpinned guests without individual rules are interchangeable within a
+    # suitability class. Use one bounded count per class/table and expand
+    # those counts to unique individuals before matching chairs.
+    linked = {gid for rule in rules for gid in rule['guests']}
+    groups = defaultdict(list)
+    for guest in guests:
+        group = ('person', guest['id']) if guest['id'] in linked or guest.get('pin') else (
+            'needs', bool(guest.get('warmRequired')), bool(guest.get('wheelchair')))
+        groups[group].append(guest)
+    members_by_id = {group[0]['id']: group for group in groups.values()}
+    representatives = [group[0] for group in groups.values()]
     x, candidates = {}, {}
-    for g in guests:
+    for g in representatives:
+        count = len(members_by_id[g['id']])
         options = []
         for table in tables:
             tid = table['id']
             seats = [c['id'] for c in table.get('chairs', []) if suitable(g, c)]
             candidates[g['id'], tid] = seats
-            var = model.NewBoolVar(f"initial_{g['id']}_{tid}")
+            var = model.NewIntVar(0, min(count, len(seats)), '')
             x[g['id'], tid] = var
-            if not seats: model.Add(var == 0)
             options.append(var)
-        model.AddExactlyOne(options)
+        model.Add(sum(options) == count)
     for table in tables:
         tid = table['id']
         classes = defaultdict(list)
-        for g in guests:
+        for g in representatives:
             if g.get('pin'):
                 model.Add(x[g['id'], tid] == int(any(c['id'] == g['pin'] for c in table.get('chairs', []))))
                 continue
@@ -34,7 +46,7 @@ def initial_solution(guests, tables, rules, pins, suitable, seconds):
             relevant = [var for possible, variables in classes.items() if possible <= union for var in variables]
             model.Add(sum(relevant) <= len(union))
     for rule in rules:
-        members = [gid for gid in rule['guests'] if any(g['id'] == gid for g in guests)]
+        members = [gid for gid in rule['guests'] if gid in members_by_id]
         for table in tables:
             tid = table['id']
             if rule['type'] == 'together' and len(members) > 1:
@@ -52,7 +64,12 @@ def initial_solution(guests, tables, rules, pins, suitable, seconds):
     assignment = {}
     for table in tables:
         tid = table['id']
-        assigned = [g for g in guests if solver.BooleanValue(x[g['id'], tid])]
+        assigned = []
+        for gid, group in members_by_id.items():
+            for _ in range(solver.Value(x[gid, tid])):
+                guest = group.pop()
+                candidates[guest['id'], tid] = candidates[gid, tid]
+                assigned.append(guest)
         occupant = {g['pin']: g['id'] for g in assigned if g.get('pin')}
         def place(gid, seen):
             for cid in candidates[gid, tid]:
@@ -79,7 +96,7 @@ def solve(plan, seconds=20, full=False):
     chair_table = {c['id']: t['id'] for t, c in chairs}
     old = plan.get('approved', {})
     old_chair_table = {**chair_table, **plan.get('approvedChairTables', {})}
-    if len(guests) > 1000 or len(chairs) > 1500 or len(rules) > 2000:
+    if len(guests) > MAX_GUESTS or len(chairs) > MAX_CHAIRS or len(rules) > 2000:
         return {'status': 'invalid', 'messages': ['Plan exceeds the current solver limits.']}
     if len(guest_by_id) != len(guests) or len(table_ids) != len(tables) or len(chair_table) != len(chairs):
         return {'status': 'invalid', 'messages': ['Guest, table and chair IDs must each be unique.']}

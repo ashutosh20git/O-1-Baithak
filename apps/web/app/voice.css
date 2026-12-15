@@ -1,6 +1,34 @@
-.voice-panel{margin-top:22px;padding:18px;background:#faf5ee;border:1px solid #f0e4d6}.voice-copy strong,.voice-copy span{display:block}.voice-copy strong{font:600 15px 'Karma',serif;color:#6a3a2f}.voice-copy span{font-size:11px;line-height:1.6;color:#988579;margin-top:4px;max-width:520px}.voice-controls{display:flex;align-items:flex-end;gap:10px;margin-top:14px}.speech-language{display:grid;gap:6px;font-size:10px;font-weight:700;color:#92796a;flex:1}.speech-language select{width:100%;border:1px solid #e5d8ca;background:white;color:#5f4b40;min-height:44px;padding:0 10px;font:12px 'DM Sans',sans-serif}.voice-button{background:#fff;border:1px solid #cdb39c;color:#7b4d3d;min-height:44px}.voice-button:hover{background:#f4e9df}.voice-button.recording{color:#a3473a}.record-dot{display:inline-block;width:8px;height:8px;background:#b44c42;border-radius:50%;margin-right:5px}.voice-status{font-size:11px;line-height:1.55;color:#987e6d;min-height:16px;margin:10px 0 0}
-.voice-panel .voice-controls{flex-wrap:wrap}
-.voice-panel .voice-button{font:600 12px 'DM Sans',sans-serif;padding:0 16px;cursor:pointer}
-.voice-panel .voice-status{color:#735544}
-.voice-panel .speech-language{min-width:140px}
-@media(max-width:600px){.voice-controls{align-items:stretch;flex-direction:column}.speech-language{width:100%}}
+.voice-inline, .compose-actions { display:flex; align-items:center; gap:10px }
+.voice-inline { margin-left:auto; min-width:0; justify-content:flex-end }
+.voice-inline select { font:13px 'DM Sans',sans-serif; color:var(--wine); padding:6px; background:transparent; border:0; max-width:100% }
+.voice-inline canvas { width:min(42vw,220px); height:38px; min-width:0 }
+.round-control { flex:none; display:grid; place-items:center; width:44px; height:44px; background:#f8f1e7; color:var(--wine); cursor:pointer; border:0; border-radius:50%; font:26px system-ui }
+.round-control svg { width:22px; fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round; stroke-width:1.85 }
+.round-control.send,.round-control:hover:not(:disabled) { background:var(--wine); color:white }
+.round-control:disabled,button:disabled { opacity:.5; cursor:default }
+.voice-note { position:absolute; left:0; right:0; bottom:-27px; text-align:center; color:#79594e; font:12px/18px 'DM Sans',sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:ltr }
+.planner .voice-inline { position:relative; margin-bottom:44px }
+.planner .voice-inline select { width:auto }
+.planner .sent-instructions { white-space:pre-wrap; overflow-wrap:anywhere }
+.planner-intro>div:first-child { min-width:0 }
+.planner-intro button { overflow-wrap:anywhere; max-width:100% }
+.account-action, .text-button { background:transparent; color:inherit; border:none; font:600 13px 'DM Sans',sans-serif; cursor:pointer; padding:9px }
+.account-action { border:1px solid #dbb78770; border-radius:30px; white-space:nowrap; padding:9px 15px }
+.wordmark { font:600 19px 'Karma',Georgia,serif; letter-spacing:.09em }
+.login-page { display:grid; align-items:center; justify-items:end; padding:5vw; overflow:auto }
+.login-box,.upload-dialog { background:#fffaf1; color:var(--ink); border:1px solid #ecd8b8; border-radius:28px; padding:clamp(24px,4vw,44px); width:min(440px,92vw); box-shadow:0 30px 95px #34040c38; animation:rise .48s ease-out; font:15px/1.5 'DM Sans',sans-serif }
+.login-box { display:grid; gap:16px }
+.login-box h1,.upload-dialog h2 { color:var(--wine); font:500 36px/1.15 Georgia,serif; margin:6px 0 0 }
+.login-box p { margin:0 }
+.login-box label { display:grid; gap:6px; font-weight:600 }
+.login-box input { padding:13px; border:1px solid #dccdbb; border-radius:12px; font:16px system-ui; min-width:0; width:100% }
+.wine-button { border:none; background:var(--wine); color:#fff3d6; padding:15px 26px; border-radius:36px; cursor:pointer; font:600 16px 'DM Sans',sans-serif }
+@keyframes rise { from { opacity:0; transform:translateY(20px) } }
+@media(max-width:700px) {
+  .login-page { justify-items:center; padding:4vw }
+  .planner .planner-header { gap:10px; justify-content:space-between }
+  .planner .planner-local { display:none }
+  .account-action { font-size:12px; padding:8px 11px }
+  .voice-note { font-size:11px }
+}
+@media(prefers-reduced-motion:reduce) { .login-box,.upload-dialog { animation:none } }
