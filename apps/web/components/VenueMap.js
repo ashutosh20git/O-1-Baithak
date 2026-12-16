@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { isZone, seatColour } from './venue-model.mjs';
 
 export default function VenueMap({model, selected, hover, mode='group', issues=[], social, events, zoom=1,
-  colour=true, outlines=true, grid=true, svgRef}) {
+  colour=true, outlines=true, grid=true, svgRef, backdrop}) {
   const uid = useId();
   const {width,height,tables,amenities,assignments,seats,groups} = model;
   const scale = Math.min(width/4,5);
@@ -26,6 +26,7 @@ export default function VenueMap({model, selected, hover, mode='group', issues=[
     <defs><pattern id={uid} width="1" height="1" patternUnits="userSpaceOnUse">
       <path d="M1 0H0V1" fill="none" stroke="#cfbeac" strokeWidth=".025"/>
     </pattern></defs>
+    {backdrop?.src&&<image href={backdrop.src} x="0" y="0" width={width} height={height} preserveAspectRatio="none" opacity={backdrop.opacity??.5}/>}
     <rect width={width} height={height} fill={grid?'url(#'+uid+')':'none'} stroke="#845340" strokeWidth=".06" />
     <g fontSize=".39" textAnchor="middle" fill="#644637">
       <text x={width/2} y="-.36">{width} m</text>

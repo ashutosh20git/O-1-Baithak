@@ -117,6 +117,14 @@ export function validate(p, assignments=p.assignments, complete=true) {
     switch(r.type){
       case 'together': if(new Set(tables).size>1)report('Guests are split across tables.'); break;
       case 'apart': if(ids.length===2&&(root(ids[0])===root(ids[1])||tables.length===2&&tables[0]===tables[1]))report('Guests must sit separately.');break;
+      case 'separate': {
+        const others=(r.others||[]).filter(id=>people.get(id)?.rsvp==='confirmed');
+        const near=new Set(others.map(id=>lookup.get(assignments[id]||people.get(id).pin)?.t.id).filter(Boolean));
+        if(!others.length||(r.others||[]).some(id=>!people.has(id)))report('Choose guests on both sides.');
+        else if(tables.some(id=>near.has(id)))report('These groups must sit at different tables.');
+        else if(ids.some(a=>others.some(b=>root(a)===root(b))))report('A together rule joins guests who must be kept apart.');
+        break;
+      }
       case 'fixed_table': case 'head_table': {
         const allowed=p.tables.filter(t=>r.tableId?t.id===r.tableId:r.type==='head_table'&&t.headTable);
         if(!allowed.length||tables.some(id=>!allowed.some(t=>t.id===id)))report('Required table unavailable or incorrect.');
@@ -181,7 +189,8 @@ export function approve(p, changes=[]) {
 
 export function solverInput(p) {
   const { guests,tables,rules,amenities,venue,neighborPreferences,approved,approvedSnapshot,priority }=p;
-  return { guests,tables,rules,amenities,venue,neighborPreferences,approved,priority,
+  const { backdrop, ...room }=venue||{};
+  return { guests,tables,rules,amenities,venue:room,neighborPreferences,approved,priority,
     approvedGuests:(approvedSnapshot?.guests||[]).map(({id,name,meal,family,dietary})=>({id,name,meal,family,dietary})),
     approvedChairTables:Object.fromEntries((approvedSnapshot?.tables||[]).flatMap(t=>t.chairs.map(c=>[c.id,t.id]))) };
 }

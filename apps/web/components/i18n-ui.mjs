@@ -1,0 +1,87 @@
+// Interface copy for the planner shell, guest pages and messages.
+// English, Hindi and Gujarati. Keys missing from a language fall back to English.
+export const uiLanguages = { en: 'English', hi: 'हिन्दी', gu: 'ગુજરાતી' };
+
+const dict = {
+  en: {
+    Events: 'Events', Assistant: 'Assistant', Guests: 'Guests', Invites: 'Invites', Venue: 'Venue', Rules: 'Rules',
+    Review: 'Review', Social: 'Social', Catering: 'Catering', 'Day plan': 'Day plan', Live: 'Live', Print: 'Print',
+    Sharing: 'Sharing', History: 'History', Actions: 'Actions', 'Wedding overview': 'Wedding overview',
+    Undo: 'Undo', Redo: 'Redo', 'Review changes': 'Review changes', 'Arrange seating': 'Arrange seating',
+    'Repair seating': 'Repair seating', confirmed: 'confirmed', seated: 'seated', issue: 'issue', issues: 'issues',
+    'Add function': 'Add function', Offline: 'Offline', waiting: 'waiting',
+    // Guest page
+    welcome: 'Welcome', yourSeat: 'Your seat', table: 'Table', chair: 'Chair', tablemates: 'At your table',
+    notSeated: 'Your seat will appear here once the family finalises the seating.',
+    rsvpTitle: 'Will you join us?', attending: 'Attending', notAttending: 'Not attending', meal: 'Meal preference',
+    familyMembers: 'Family members coming with you', addPerson: 'Add person', name: 'Name', child: 'Child',
+    sendReply: 'Send reply', replySaved: 'Thank you! Your reply has been saved.',
+    checkIn: "I've arrived — check me in", checkedIn: 'You are checked in. Enjoy the celebration!',
+    route: 'Walk from the entrance to your table', request: 'Seating request', requestHint: 'For example: please seat me with my cousin Priya',
+    sendRequest: 'Send request', requestSent: 'Request sent to the family.', photos: 'Share your photos',
+    upload: 'Upload photos', uploaded: 'Photos uploaded. Thank you!', dinnerAt: 'Dinner opens for your table at',
+    notFound: 'This invitation link is not valid. Please ask the family for a new one.', loading: 'Loading your invitation…',
+    veg: 'Vegetarian', jain: 'Jain', nonveg: 'Non-vegetarian', swaminarayan: 'Swaminarayan (no onion or garlic)',
+    offlineNote: 'You are offline. Your reply will be sent when you reconnect.',
+    // WhatsApp
+    inviteMessage: 'Namaste {name} 🙏 You are invited to {wedding}. Please confirm which functions you will attend and your meal preference here: {link}',
+    nudgeMessage: 'Namaste {name} 🙏 A gentle reminder to confirm your attendance for {wedding}: {link}',
+    waveMessage: 'Namaste {name} 🍽️ Dinner is now open for {table}. Please make your way to the buffet.',
+  },
+  hi: {
+    Events: 'कार्यक्रम', Assistant: 'सहायक', Guests: 'मेहमान', Invites: 'निमंत्रण', Venue: 'स्थान', Rules: 'नियम',
+    Review: 'समीक्षा', Social: 'मेल-जोल', Catering: 'भोजन', 'Day plan': 'दिन की योजना', Live: 'लाइव', Print: 'प्रिंट',
+    Sharing: 'साझा करें', History: 'इतिहास', Actions: 'क्रियाएँ', 'Wedding overview': 'शादी का सारांश',
+    Undo: 'पूर्ववत', Redo: 'फिर से करें', 'Review changes': 'बदलाव देखें', 'Arrange seating': 'बैठक व्यवस्था बनाएँ',
+    'Repair seating': 'बैठक सुधारें', confirmed: 'पुष्ट', seated: 'बैठे', issue: 'समस्या', issues: 'समस्याएँ',
+    'Add function': 'समारोह जोड़ें', Offline: 'ऑफ़लाइन', waiting: 'प्रतीक्षा में',
+    welcome: 'स्वागत है', yourSeat: 'आपकी सीट', table: 'टेबल', chair: 'कुर्सी', tablemates: 'आपकी टेबल पर',
+    notSeated: 'परिवार द्वारा बैठक तय होने के बाद आपकी सीट यहाँ दिखेगी।',
+    rsvpTitle: 'क्या आप शामिल होंगे?', attending: 'आऊँगा/आऊँगी', notAttending: 'नहीं आ पाऊँगा/पाऊँगी', meal: 'भोजन पसंद',
+    familyMembers: 'आपके साथ आने वाले परिवारजन', addPerson: 'व्यक्ति जोड़ें', name: 'नाम', child: 'बच्चा',
+    sendReply: 'जवाब भेजें', replySaved: 'धन्यवाद! आपका जवाब सहेज लिया गया है।',
+    checkIn: 'मैं पहुँच गया/गई — चेक-इन करें', checkedIn: 'आपका चेक-इन हो गया है। समारोह का आनंद लें!',
+    route: 'प्रवेश द्वार से अपनी टेबल तक का रास्ता', request: 'बैठने का अनुरोध', requestHint: 'उदाहरण: मुझे मेरी चचेरी बहन प्रिया के साथ बैठाएँ',
+    sendRequest: 'अनुरोध भेजें', requestSent: 'अनुरोध परिवार को भेज दिया गया।', photos: 'अपनी तस्वीरें साझा करें',
+    upload: 'तस्वीरें अपलोड करें', uploaded: 'तस्वीरें अपलोड हो गईं। धन्यवाद!', dinnerAt: 'आपकी टेबल के लिए भोजन शुरू होगा',
+    notFound: 'यह निमंत्रण लिंक मान्य नहीं है। कृपया परिवार से नया लिंक माँगें।', loading: 'आपका निमंत्रण खुल रहा है…',
+    veg: 'शाकाहारी', jain: 'जैन', nonveg: 'मांसाहारी', swaminarayan: 'स्वामीनारायण (बिना प्याज़-लहसुन)',
+    offlineNote: 'आप ऑफ़लाइन हैं। कनेक्शन लौटने पर आपका जवाब भेजा जाएगा।',
+    inviteMessage: 'नमस्ते {name} 🙏 आपको {wedding} में सादर आमंत्रित किया जाता है। कृपया यहाँ बताएँ कि आप किन समारोहों में आएँगे और आपकी भोजन पसंद क्या है: {link}',
+    nudgeMessage: 'नमस्ते {name} 🙏 {wedding} के लिए अपनी उपस्थिति की पुष्टि करने का विनम्र अनुरोध: {link}',
+    waveMessage: 'नमस्ते {name} 🍽️ {table} के लिए भोजन शुरू हो गया है। कृपया भोजन स्थल पर पधारें।',
+  },
+  gu: {
+    Events: 'પ્રસંગો', Assistant: 'સહાયક', Guests: 'મહેમાનો', Invites: 'આમંત્રણ', Venue: 'સ્થળ', Rules: 'નિયમો',
+    Review: 'સમીક્ષા', Social: 'મેળાપ', Catering: 'ભોજન', 'Day plan': 'દિવસની યોજના', Live: 'લાઇવ', Print: 'પ્રિન્ટ',
+    Sharing: 'શેર કરો', History: 'ઇતિહાસ', Actions: 'ક્રિયાઓ', 'Wedding overview': 'લગ્નનો સારાંશ',
+    Undo: 'પૂર્વવત્', Redo: 'ફરી કરો', 'Review changes': 'ફેરફારો જુઓ', 'Arrange seating': 'બેઠક ગોઠવો',
+    'Repair seating': 'બેઠક સુધારો', confirmed: 'પુષ્ટ', seated: 'બેઠા', issue: 'સમસ્યા', issues: 'સમસ્યાઓ',
+    'Add function': 'પ્રસંગ ઉમેરો', Offline: 'ઑફલાઇન', waiting: 'રાહ જુએ છે',
+    welcome: 'સ્વાગત છે', yourSeat: 'તમારી બેઠક', table: 'ટેબલ', chair: 'ખુરશી', tablemates: 'તમારા ટેબલ પર',
+    notSeated: 'પરિવાર બેઠક નક્કી કરે પછી તમારી બેઠક અહીં દેખાશે.',
+    rsvpTitle: 'શું તમે પધારશો?', attending: 'હાજર રહીશ', notAttending: 'હાજર નહીં રહી શકું', meal: 'ભોજન પસંદગી',
+    familyMembers: 'તમારી સાથે આવનાર પરિવારજનો', addPerson: 'વ્યક્તિ ઉમેરો', name: 'નામ', child: 'બાળક',
+    sendReply: 'જવાબ મોકલો', replySaved: 'આભાર! તમારો જવાબ સાચવી લેવાયો છે.',
+    checkIn: 'હું પહોંચી ગયો/ગઈ — ચેક-ઇન કરો', checkedIn: 'તમારું ચેક-ઇન થઈ ગયું છે. પ્રસંગનો આનંદ માણો!',
+    route: 'પ્રવેશદ્વારથી તમારા ટેબલ સુધીનો રસ્તો', request: 'બેઠક વિનંતી', requestHint: 'ઉદાહરણ: મને મારી પિતરાઈ પ્રિયા સાથે બેસાડજો',
+    sendRequest: 'વિનંતી મોકલો', requestSent: 'વિનંતી પરિવારને મોકલાઈ ગઈ.', photos: 'તમારા ફોટા શેર કરો',
+    upload: 'ફોટા અપલોડ કરો', uploaded: 'ફોટા અપલોડ થઈ ગયા. આભાર!', dinnerAt: 'તમારા ટેબલ માટે ભોજન શરૂ થશે',
+    notFound: 'આ આમંત્રણ લિંક માન્ય નથી. કૃપા કરીને પરિવાર પાસેથી નવી લિંક માંગો.', loading: 'તમારું આમંત્રણ ખુલી રહ્યું છે…',
+    veg: 'શાકાહારી', jain: 'જૈન', nonveg: 'માંસાહારી', swaminarayan: 'સ્વામિનારાયણ (ડુંગળી-લસણ વગર)',
+    offlineNote: 'તમે ઑફલાઇન છો. જોડાણ પાછું આવતાં તમારો જવાબ મોકલાશે.',
+    inviteMessage: 'નમસ્તે {name} 🙏 {wedding} માં આપને ભાવભીનું આમંત્રણ છે. કૃપા કરી અહીં જણાવો કે આપ કયા પ્રસંગોમાં પધારશો અને આપની ભોજન પસંદગી: {link}',
+    nudgeMessage: 'નમસ્તે {name} 🙏 {wedding} માટે આપની હાજરીની પુષ્ટિ કરવા નમ્ર વિનંતી: {link}',
+    waveMessage: 'નમસ્તે {name} 🍽️ {table} માટે ભોજન શરૂ થઈ ગયું છે. કૃપા કરી ભોજન સ્થળે પધારો.',
+  },
+};
+
+export function translate(lang, key, values = {}) {
+  const text = dict[lang]?.[key] ?? dict.en[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
+}
+
+export const storedLanguage = () => {
+  try { const v = localStorage.getItem('baithak-ui-language'); return dict[v] ? v : 'en'; } catch { return 'en'; }
+};
+export const saveLanguage = lang => { try { localStorage.setItem('baithak-ui-language', lang); } catch {} };

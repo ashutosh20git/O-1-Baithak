@@ -1,5 +1,5 @@
 export const shapes = {round:'Round', square:'Square', rectangle:'Rectangle', banquet:'Banquet', row:'Ceremony row'};
-export const objects = {entrance:'Entrance', band:'Band / speakers', dance_floor:'Dance floor', buffet:'Buffet', bar:'Bar',
+export const objects = {entrance:'Entrance', stage:'Stage / mandap', band:'Band / speakers', dance_floor:'Dance floor', buffet:'Buffet', bar:'Bar',
   restrooms:'Restrooms', photo_booth:'Photo booth', cake:'Cake table', gifts:'Gifts', heater:'Heater', fan:'Fan',
   dj:'DJ', warm_zone:'Warm zone', draughty_zone:'Draughty zone'};
 

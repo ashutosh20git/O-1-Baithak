@@ -129,7 +129,7 @@ export default function Session({ children }) {
     }).catch(() => { if (active) setState('error'); });
     return () => { active = false; };
   }, []);
-  if (!issuer || path === '/' || state === 'ready') return <SignedIn.Provider value={state === 'ready'}>{children}</SignedIn.Provider>;
+  if (!issuer || path === '/' || /^\/(guest|staff)\b/.test(path || '') || state === 'ready') return <SignedIn.Provider value={state === 'ready'}>{children}</SignedIn.Provider>;
   if (state === 'local') return <SignedIn.Provider value={false}>{children}</SignedIn.Provider>;
   if (state === 'login') return <Login onSuccess={() => setState('ready')} onLocal={() => setState('local')} />;
   return <main className="mandap login-page">{state === 'error'

@@ -43,7 +43,7 @@ class SeatingRules:
             if not rule['guests']:
                 continue
             if rule.get('mandatory', True):
-                for gid in rule['guests']:
+                for gid in rule['guests'] + rule.get('others', []):
                     self.by_guest[gid].add(len(self.hard))
                 self.hard.append(rule)
             else:
@@ -69,6 +69,15 @@ class SeatingRules:
             raise ValueError('Choose two different guests for apart, or at least two for together or precedence.')
         active = [gid for gid in members if gid in self.guests]
         rule = dict(raw, guests=active)
+        if kind == 'separate':
+            others = raw.get('others', [])
+            if (not isinstance(others, list) or not others or len(set(others)) != len(others)
+                    or not set(others) <= all_guests.keys() or set(others) & set(members)):
+                raise ValueError('Choose different guests for each side.')
+            rule['others'] = [gid for gid in others if gid in self.guests]
+            if not rule['others']:
+                rule['guests'] = []
+            return rule
         if kind in ('together', 'apart', 'precedence'):
             return rule
         if kind == 'proximity':
@@ -119,6 +128,14 @@ class SeatingRules:
                         model.Add(x[members[0], t] == x[other, t])
                 elif kind == 'apart' and len(members) == 2:
                     model.Add(x[members[0], t] + x[members[1], t] <= 1)
+                elif kind == 'separate':
+                    # One side per table: a flag per side, at most one flag set.
+                    side_a, side_b = model.NewBoolVar(''), model.NewBoolVar('')
+                    for g in members:
+                        model.Add(x[g, t] <= side_a)
+                    for g in rule['others']:
+                        model.Add(x[g, t] <= side_b)
+                    model.Add(side_a + side_b <= 1)
                 elif 'allowed' in rule and t not in rule['allowed']:
                     model.Add(sum(x[g, t] for g in members) == 0)
                 elif kind == 'distribution':
@@ -132,6 +149,8 @@ class SeatingRules:
             return len(set(tables)) <= 1
         if rule['type'] == 'apart':
             return len(set(tables)) == len(tables)
+        if rule['type'] == 'separate':
+            return not set(tables) & {self.table[assignment[g]] for g in rule['others']}
         return all(t in rule['allowed'] for t in tables) and (
             rule['type'] != 'distribution' or max(Counter(tables).values()) <= rule['limit'])
 

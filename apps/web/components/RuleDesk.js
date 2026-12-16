@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { mutate, checkRule } from './commands.mjs';
+import { separateRule, accessRules, relationCommand, membersOf } from './extras.mjs';
+import { count } from './text.mjs';
 import { validate } from './operations.mjs';
 import './desks.css';
 import {guestTag} from './text.mjs';
 
-const kinds={together:'Together',apart:'Apart',fixed_table:'Fixed table',head_table:'Head table',
+const kinds={together:'Together',apart:'Apart',separate:'Keep groups apart',fixed_table:'Fixed table',head_table:'Head table',
   distribution:'Spread across tables',role:'Role restriction',precedence:'Precedence order',proximity:'Distance to venue object'};
 const blank={type:'together',mandatory:true,guests:[],direction:'near'};
 const option=t=><option key={t.id} value={t.id}>{t.name||t.type}</option>;
@@ -22,7 +24,67 @@ export function details(r,names,tables,amenities) {
   const a=amenities.find(v=>v.id===r.amenityId);
   const distance=r.type==='proximity'?[r.distanceMetres==null?(r.direction==='near'?'Nearest third to':'Farthest third from'):
     (r.direction==='near'?'Within ':'At least ')+r.distanceMetres+' m from',a?.name||a?.type||'missing object'].join(' '):'';
-  return [kinds[r.type]||r.type,r.role,(r.guests||[]).map(id=>names.get(id)||'Missing guest').join(', '),target.join(', '),distance].filter(Boolean).join(' · ');
+  const who=ids=>(ids||[]).map(id=>names.get(id)||'Missing guest').join(', ');
+  if(r.type==='separate')return [r.private?'🔒 Private':'',kinds.separate,who(r.guests)+' ↔ '+who(r.others)].filter(Boolean).join(' · ');
+  return [r.private?'🔒 Private':'',kinds[r.type]||r.type,r.role,who(r.guests),target.join(', '),distance].filter(Boolean).join(' · ');
+}
+
+const templates={stage:{types:['stage'],direction:'near',label:'Close to the stage or mandap'},band:{types:['band','dj'],direction:'far',label:'Away from the band and speakers'},
+  washroom:{types:['restrooms'],direction:'near',label:'Close to the washrooms'},entrance:{types:['entrance'],direction:'near',label:'Close to the entrance'}};
+
+// Quiet tools for family dynamics, care needs and relation-based instructions.
+function Guards({plan,command,edit,notify,navigate}) {
+  const [a,setA]=useState(''),[b,setB]=useState('');
+  const [who,setWho]=useState(''),[where,setWhere]=useState('stage');
+  const [text,setText]=useState('');
+  const suggestions=useMemo(()=>accessRules(plan),[plan]);
+  const privateCount=plan.rules.filter(r=>r.private).length;
+  const families=plan.groups.filter(f=>plan.guests.some(g=>g.family===f));
+  async function keepApart(e){
+    e.preventDefault();
+    try{const rule=separateRule(plan,a,b);if(await command('add_constraint',{rule})!==false){setA('');setB('');notify('Private rule added. It never appears on prints, guest pages or shared copies.');}}
+    catch(err){notify(err.message);}
+  }
+  function place(e){
+    e.preventDefault();
+    const t=templates[where],amenity=plan.amenities.find(x=>t.types.includes(x.type));
+    if(!amenity){notify('Add a '+t.types[0].replace('_',' ')+' to the room in Venue first.');return;}
+    const ids=membersOf(plan,who);
+    edit(d=>{for(const id of ids)if(d.guests.find(g=>g.id===id)?.rsvp!=='declined')
+      mutate(d,'add_constraint',{rule:{type:'proximity',guests:[id],amenityId:amenity.id,direction:t.direction,mandatory:false,private:true,text:who+' · '+t.label}});},
+      who+' · '+t.label);
+  }
+  function relation(e){
+    e.preventDefault();
+    const r=relationCommand(plan,text);
+    if(!r){notify('Try something like “seat all the groom’s Masis together”.');return;}
+    if(!r.rule){notify('Found '+count(r.guests.length,'guest')+' with relation '+r.relation+(r.side?' on the '+r.side+'’s side':'')+'. Set Relation and Side in Guests.');return;}
+    command('add_constraint',{rule:r.rule}).then(ok=>ok!==false&&setText(''));
+  }
+  return <section className="planner-panel guest-desk desk-guards">
+    <h2>Family harmony</h2>
+    <p>Private rules for sensitive seating. They guide the arrangement but never show on prints, guest pages or shared copies.{privateCount?' '+count(privateCount,'private rule')+' active.':''}</p>
+    <form className="ft-form" onSubmit={keepApart}>
+      <label>Keep this family<select value={a} onChange={e=>setA(e.target.value)} required><option value="">Choose</option>{families.map(f=><option key={f}>{f}</option>)}</select></label>
+      <label>away from<select value={b} onChange={e=>setB(e.target.value)} required><option value="">Choose</option>{families.filter(f=>f!==a).map(f=><option key={f}>{f}</option>)}</select></label>
+      <button className="desk-primary">Keep apart</button>
+    </form>
+    <form className="ft-form" onSubmit={place}>
+      <label>Seat family<select value={who} onChange={e=>setWho(e.target.value)} required><option value="">Choose</option>{families.map(f=><option key={f}>{f}</option>)}</select></label>
+      <label>Where<select value={where} onChange={e=>setWhere(e.target.value)}>{Object.entries(templates).map(([k,t])=><option key={k} value={k}>{t.label}</option>)}</select></label>
+      <button>Add preference</button>
+    </form>
+    <h3>By relation</h3>
+    <form className="ft-form" onSubmit={relation}>
+      <label>Instruction<input value={text} onChange={e=>setText(e.target.value)} placeholder="Seat all the groom’s Masis together" maxLength={200}/></label>
+      <button>Add</button>
+    </form>
+    <h3>Care and access</h3>
+    {suggestions.length?<><p>{count(suggestions.length,'guest')} with walkers, hearing or washroom needs could sit better:</p>
+      <ul className="ft-list">{suggestions.slice(0,30).map(s=><li key={s.guestId+s.rule.amenityId}><span>{s.rule.text}</span></li>)}</ul>
+      <button className="desk-primary" onClick={()=>edit(d=>{for(const s of suggestions)mutate(d,'add_constraint',{rule:s.rule});},'Added care and access preferences')}>Add {count(suggestions.length,'preference')}</button></>
+      :<p className="muted">No suggestions. Mark walkers, hearing and washroom needs on guest profiles, and add the entrance, band and restrooms in Venue. <button onClick={()=>navigate('Guests')}>Open Guests</button></p>}
+  </section>;
 }
 
 export default function RuleDesk({plan,command,edit,navigate,notify}) {
@@ -128,12 +190,13 @@ export default function RuleDesk({plan,command,edit,navigate,notify}) {
       <div key={r.id} className="desk-open">
         <strong>{r.mandatory===false?'Preference':'Mandatory'} · {r.status||'Applied'}</strong>
         {r.text&&<p>{r.text}</p>}<p>{describe(r)}</p>
-        <div className="desk-row"><button onClick={e=>{set({...blank,...r});reject('');e.target.closest('.guest-desk').scrollIntoView({block:'start'});}}>Edit</button>
+        <div className="desk-row">{r.type!=='separate'&&<button onClick={e=>{set({...blank,...r});reject('');e.target.closest('.guest-desk').scrollIntoView({block:'start'});}}>Edit</button>}
         <button onClick={()=>{
           if(!r.fromChat)command('remove_constraint',{ruleId:r.id});
           else edit(d=>{detach(d,r.id);mutate(d,'remove_constraint',{ruleId:r.id});},'Removed chat rule');
         }}>Remove</button></div>
       </div>)}
     {issues.filter(v=>!filter||v.guests.includes(filter)).map((v,i)=><p key={i} className="desk-error">{v.message}</p>)}
-  </section></>;
+  </section>
+  <Guards {...{plan,command,edit,notify,navigate}}/></>;
 }

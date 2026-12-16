@@ -21,6 +21,60 @@ function Field({label,value,change,min=0,max=200}) {
     }}/></label>;
 }
 
+// Trace over the hall's own floor plan: a photo, scan or the first page of a PDF, stretched to the room size.
+async function readPlan(file) {
+  let source;
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    const pdfjs = await import('pdfjs-dist');
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const page = await doc.getPage(1);
+    const view = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(3, 1800 / Math.max(view.width, view.height)) });
+    source = document.createElement('canvas');
+    source.width = viewport.width; source.height = viewport.height;
+    await page.render({ canvasContext: source.getContext('2d'), viewport }).promise;
+  } else if (file.type.startsWith('image/')) {
+    source = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Could not read this image.'));
+      img.src = URL.createObjectURL(file);
+    });
+  } else throw new Error('Choose an image or a PDF.');
+  const w = source.naturalWidth || source.width, h = source.naturalHeight || source.height;
+  const scale = Math.min(1, 1600 / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  if (source.src?.startsWith('blob:')) URL.revokeObjectURL(source.src);
+  return { src: canvas.toDataURL('image/jpeg', 0.78), ratio: h / w, name: file.name.slice(0, 120) };
+}
+
+function Backdrop({plan,edit}) {
+  const [busy,setBusy]=useState('');
+  const b=plan.venue.backdrop;
+  return <div className="studio-group"><span className="studio-group-title">Hall floor plan</span>
+    <div className="studio-tools">
+      <label className="studio-file">{busy||(b?'Replace image':'Import image or PDF')}
+        <input type="file" accept="image/*,application/pdf" disabled={!!busy} onChange={async e=>{
+          const file=e.target.files[0];e.target.value='';if(!file)return;
+          if(file.size>25*1024*1024){setBusy('');alert('Choose a file under 25 MB.');return;}
+          setBusy('Reading…');
+          try{const read=await readPlan(file);edit(d=>{d.venue={...d.venue,backdrop:{...read,opacity:.5}};},'Imported hall floor plan');}
+          catch(err){alert(err.message||'Could not read this file.');}
+          setBusy('');
+        }}/></label>
+      {b&&<><label>Opacity<input type="range" min=".1" max="1" step=".05" defaultValue={b.opacity??.5}
+          onChange={e=>{const v=+e.target.value;const img=document.querySelector('.room-board image');if(img)img.setAttribute('opacity',v);}}
+          onPointerUp={e=>edit(d=>{d.venue={...d.venue,backdrop:{...d.venue.backdrop,opacity:+e.target.value}};},'Changed floor plan opacity')}/></label>
+        <button title="Keep the width and set the length from the image shape" onClick={()=>edit(d=>{d.venue={...d.venue,heightMetres:+(d.venue.widthMetres*b.ratio).toFixed(1)};},'Matched room to floor plan')}>Match room shape</button>
+        <button className="studio-danger" onClick={()=>edit(d=>{const {backdrop,...v}=d.venue;d.venue=v;},'Removed hall floor plan')}>Remove</button></>}
+    </div></div>;
+}
+
 export default function FloorPlan({plan,edit,command,selectedId,violations=[],social}) {
   const svg = useRef();
   const [chosen,select] = useState(null);
@@ -187,6 +241,7 @@ export default function FloorPlan({plan,edit,command,selectedId,violations=[],so
           <label>Zoom<input type="range" min="1" max="8" step=".25" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label>
           <button onClick={()=>collapse(!hide)}>{hide?'Show':'Hide'} sidebar</button>
         </div></div>
+      <Backdrop plan={plan} edit={edit}/>
       <div className="studio-group studio-edit">
         <div className="studio-tools">
           <button onClick={()=>command('undo')}>Undo</button><button onClick={()=>command('redo')}>Redo</button>
@@ -208,7 +263,7 @@ export default function FloorPlan({plan,edit,command,selectedId,violations=[],so
       <div className="room-board" onDragOver={e=>{
         e.preventDefault(); preview(e.target.closest('[data-chair]')?.dataset.chair||'');
       }} onDrop={e=>{e.preventDefault();place(moving,seats.get(e.target.closest('[data-chair]')?.dataset.chair));preview('');}}>
-        <VenueMap {...{model,zoom,mode,events,hover,social}} issues={issues} selected={chosen} svgRef={svg}/>
+        <VenueMap {...{model,zoom,mode,events,hover,social}} backdrop={plan.venue.backdrop} issues={issues} selected={chosen} svgRef={svg}/>
       </div>
       {!hide && <aside className="studio-side">
         <label>Inspect<select value={item?.id||''} onChange={e=>select(e.target.value)}><option value="">Table or object</option>

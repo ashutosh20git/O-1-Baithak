@@ -144,7 +144,46 @@ function Interpretation({base,next}){
   </div>:null;
 }
 
-export default function ReviewDesk({plan,preview,issues,accept,reject,command,navigate,busy,selectedId,failure}) {
+// Both families can sign off the approved chart and leave comments, without creating a new revision.
+function Sides({plan,annotate}) {
+  const sides=plan.sides||{enabled:false,approvals:{},comments:[]};
+  const approved=plan.approvedRevision===plan.revision;
+  const set=fn=>annotate(d=>{d.sides=structuredClone(sides);fn(d.sides);});
+  const open=(sides.comments||[]).filter(c=>!c.resolved);
+  return <section className="review-sides">
+    <h2>Family sign-off</h2>
+    <label className="review-toggle"><input type="checkbox" checked={!!sides.enabled} onChange={e=>set(s=>{s.enabled=e.target.checked;s.approvals||={};s.comments||=[];})}/>
+      Both the bride’s and groom’s side approve before the chart is final</label>
+    {sides.enabled&&<>
+      <div className="review-side-grid">{['bride','groom'].map(k=>{
+        const a=sides.approvals?.[k], current=a?.revision===plan.approvedRevision&&approved;
+        return <form key={k} className={'review-side'+(current?' signed':'')} onSubmit={e=>{e.preventDefault();
+          const by=e.target.elements.by.value.trim();if(!by)return;
+          set(s=>{s.approvals[k]={by,revision:plan.approvedRevision,at:new Date().toISOString()};});}}>
+          <strong>{k==='bride'?'Bride’s side':'Groom’s side'}</strong>
+          {current?<p>✓ Signed by {a.by}<small>{new Date(a.at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</small></p>
+            :<><p className="muted">{a?'Signed an earlier revision. Needs to sign again.':'Waiting for sign-off'}</p>
+            <div className="desk-row"><input name="by" placeholder="Name" aria-label={'Signed by for '+k} maxLength={80} required/>
+              <button className="desk-primary" disabled={!approved}>Sign off r{plan.approvedRevision??'–'}</button></div>
+            {!approved&&<small className="muted">Approve the seating first.</small>}</>}
+        </form>;})}</div>
+      <h3>Comments{open.length?' · '+open.length+' open':''}</h3>
+      <form className="review-comment" onSubmit={e=>{e.preventDefault();const f=e.target.elements;const text=f.text.value.trim();if(!text)return;
+        set(s=>{s.comments.push({id:crypto.randomUUID(),side:f.side.value,guestId:f.guest.value,text,at:new Date().toISOString(),resolved:false});});e.target.reset();}}>
+        <select name="side" aria-label="Side"><option value="bride">Bride’s side</option><option value="groom">Groom’s side</option></select>
+        <select name="guest" aria-label="About guest"><option value="">Whole chart</option>
+          {plan.guests.filter(g=>g.rsvp==='confirmed').map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>
+        <input name="text" placeholder="e.g. Move Mama ji closer to the stage" aria-label="Comment" maxLength={400} required/>
+        <button>Add comment</button>
+      </form>
+      <ul className="review-comments">{(sides.comments||[]).slice().reverse().map(c=><li key={c.id} className={c.resolved?'resolved':''}>
+        <span><b>{c.side==='bride'?'Bride’s side':'Groom’s side'}</b>{c.guestId&&' · '+(plan.guests.find(g=>g.id===c.guestId)?.name||'Guest')} — {c.text}</span>
+        <button onClick={()=>set(s=>{const x=s.comments.find(y=>y.id===c.id);x.resolved=!x.resolved;})}>{c.resolved?'Reopen':'Resolve'}</button></li>)}</ul>
+    </>}
+  </section>;
+}
+
+export default function ReviewDesk({plan,preview,issues,accept,reject,command,navigate,busy,selectedId,failure,annotate}) {
   const next=preview?.next||plan;
   const errors=preview?validate(next):issues||validate(plan);
   const stale=preview && preview.base!==plan;
@@ -204,7 +243,10 @@ export default function ReviewDesk({plan,preview,issues,accept,reject,command,na
         {!preview && !approved && plan.approvedSnapshot && <button onClick={()=>navigate('History')}>Revision history</button>}
       </div>
       {final&&<p role="status">Final revision {plan.revision} is ready for the venue. Open a new draft to make changes.</p>}
+      {approved&&!final&&plan.sides?.enabled&&['bride','groom'].some(k=>plan.sides.approvals?.[k]?.revision!==plan.approvedRevision)&&
+        <p className="fit-desk-note">Finalizing waits until both sides sign off below.</p>}
     </section>
+    {!preview&&<Sides plan={plan} annotate={annotate}/>}
     {!!next.tables.length && <ReviewMap key={next.id+'-'+next.revision+'-'+preview?.label}
       next={next} changes={changes} issues={errors} selectedId={selectedId}/>}
   </div>;

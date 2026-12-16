@@ -6,6 +6,7 @@ import { statistics } from './guest-tools.mjs';
 import { shapes, venueModel, warnings } from './venue-model.mjs';
 import VenueMap from './VenueMap';
 import { count } from './text.mjs';
+import { WeddingFunctions, Countdown, AfterEvent } from './EventExtras';
 import './events.css';
 
 function countdown(date) {
@@ -157,6 +158,8 @@ export default function EventDesk(props) {
         }}><div className="event-fields"><Details plan={plan}/></div><button>Save details</button></form>
       </details>
     </section>
+    <WeddingFunctions {...props}/>
+    <div className="event-pair"><Countdown {...props}/><AfterEvent {...props}/></div>
     <div className="event-stats">{[['Total guests',plan.guests.length],['Expected',totals.confirmed],['Present',totals.present],['Pending',totals.pending],
       ['Waiting for seats',totals.waiting],['Available chairs',capacity-totals.seated],['Warnings',alerts.length]].map(([label,value])=>
         <button key={label} onClick={()=>navigate(['Warnings','Available chairs'].includes(label)?'Venue':'Guests')}>

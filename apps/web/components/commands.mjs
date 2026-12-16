@@ -33,6 +33,10 @@ export function lockedReason(name,p,{undo,redo,checkpoints,busy,preview}={}) {
   }
   if(['get_chart_document','export_chart','present_plan'].includes(name)&&!p.tables.length&&!p.guests.length)return 'Add content first.';
   if(name==='finalize_chart'&&(p.approvedRevision!==p.revision||validate(p).length))return 'Approve a complete valid revision first.';
+  if(name==='finalize_chart'&&p.sides?.enabled){
+    const waiting=['bride','groom'].filter(k=>p.sides.approvals?.[k]?.revision!==p.approvedRevision);
+    if(waiting.length)return 'Waiting for the '+waiting.join(' and ')+'’s side to sign off.';
+  }
   if(['seat_guest','pin_guest','update_table','remove_table','explain_table','table_card'].includes(name)&&!p.tables.length)return 'Add a table first.';
   if(['unseat_guest','swap_guests','clear_seating'].includes(name)&&!Object.keys(p.assignments).length)return 'Seat guests first.';
   if(name==='unpin_guest'&&!p.guests.some(g=>g.pin))return 'No pinned guests.';
@@ -68,14 +72,17 @@ function fields(data,keys){
   check(data&&typeof data==='object'&&!Array.isArray(data),'Provide a record.');
   return Object.fromEntries(Object.entries(data).filter(([k])=>keys.split(' ').includes(k)));
 }
-const guestKeys='name family role type gender highchair interests favorites rsvp attendance present dietary meal notes warmRequired warmPreferred wheelchair priority needs';
+const guestKeys='name family role type gender highchair interests favorites rsvp attendance present dietary meal notes warmRequired warmPreferred wheelchair priority needs '+
+  'phone relation side title nameLocal outstation city travelMode travelRef arrival from hotel room walker hearing vision nearWashroom earlyDinner elder giftAmount giftItem thanked walkIn portalToken nudgedAt';
+const flagKeys=['highchair','present','warmRequired','warmPreferred','wheelchair','outstation','walker','hearing','vision','nearWashroom','earlyDinner','elder','thanked','walkIn'];
 const tableKeys='name shape topology xMetres yMetres widthMetres heightMetres rotation headTable precedence';
 function guestPatch(data) {
   const patch=fields(data,guestKeys);
   for(const [k,v] of Object.entries(patch)){
     if(['interests','favorites'].includes(k))check(Array.isArray(v)&&v.length<=100&&v.every(x=>typeof x==='string'&&x.length<=200),'Check '+k);
-    else if(['highchair','present','warmRequired','warmPreferred','wheelchair'].includes(k))check(typeof v==='boolean','Check '+k);
-    else if(k==='priority')check(Number.isFinite(v),'Check priority.');
+    else if(flagKeys.includes(k))check(typeof v==='boolean','Check '+k);
+    else if(['priority','giftAmount'].includes(k))check(Number.isFinite(v)&&v>=0,'Check '+k+'.');
+    else if(k==='side')check(['','bride','groom','both'].includes(v),'Choose bride’s side, groom’s side or both.');
     else check(typeof v==='string'&&v.length<=2000,'Check '+k);
   }
   if(patch.attendance){
@@ -168,13 +175,16 @@ export function mutate(p,name,args){
       for(const v of [p.venue.widthMetres,p.venue.heightMetres])check(Number.isFinite(v)&&v>0&&v<=1000,'Check room dimensions.');
       break;
     case 'apply_constraint':case 'add_constraint':{
-      const rule=fields(args.rule,'type mandatory guests tableId tableIds role amenityId direction distanceMetres text');
+      const rule=fields(args.rule,'type mandatory guests others tableId tableIds role amenityId direction distanceMetres text private allFunctions source');
       check(rule.mandatory===undefined||typeof rule.mandatory==='boolean','Choose mandatory or preference.');
-      check(['fixed_table','head_table','together','apart','distribution','role','proximity','precedence'].includes(rule.type),'Unknown rule.');
+      check(['fixed_table','head_table','together','apart','separate','distribution','role','proximity','precedence'].includes(rule.type),'Unknown rule.');
       rule.guests??=[];
       check(Array.isArray(rule.guests)&&new Set(rule.guests).size===rule.guests.length&&rule.guests.every(id=>p.guests.some(g=>g.id===id)),'Guests must be unique and on the list.');
       check(rule.type==='role'?typeof rule.role==='string'&&rule.role.trim():rule.guests.length>0,'Select guests or a role.');
       if(rule.type==='apart')check(rule.guests.length===2,'Select exactly two guests.');
+      if(rule.type==='separate')check(Array.isArray(rule.others)&&rule.others.length>0&&new Set([...rule.guests,...rule.others]).size===rule.guests.length+rule.others.length&&
+        rule.others.every(id=>p.guests.some(g=>g.id===id)),'Choose different guests for each side.');
+      for(const k of ['private','allFunctions'])check(rule[k]===undefined||typeof rule[k]==='boolean','Check '+k+'.');
       if(['together','precedence'].includes(rule.type))check(rule.guests.length>=2,'Select two or more guests.');
       if(['role','distribution'].includes(rule.type))check(Array.isArray(rule.tableIds)&&rule.tableIds.length&&new Set(rule.tableIds).size===rule.tableIds.length&&rule.tableIds.every(id=>p.tables.some(t=>t.id===id)),'Choose participating tables.');
       if(rule.type==='fixed_table'||rule.tableId)check(p.tables.some(t=>t.id===rule.tableId),'Choose a table.');

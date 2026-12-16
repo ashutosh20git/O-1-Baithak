@@ -1,0 +1,10 @@
+{
+  "name": "Baithak — wedding seating",
+  "short_name": "Baithak",
+  "description": "Seating, RSVPs and day-of planning for Indian weddings. Works offline at the venue.",
+  "start_url": "/planner",
+  "display": "standalone",
+  "background_color": "#f9f6ef",
+  "theme_color": "#681a24",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

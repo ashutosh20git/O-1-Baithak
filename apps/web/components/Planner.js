@@ -19,9 +19,15 @@ import {blank,uid,practice,assertStructure,validate,requireThat,confirmed,solver
 import {proposal,revise,decide,openWorkspace} from './revisions.mjs';
 import {lockedReason,checkArgs,checkRule,readCommand,solves,mutate,destructive} from './commands.mjs';
 import {count} from './text.mjs';
+import InviteDesk from './InviteDesk';
+import CateringDesk from './CateringDesk';
+import DayDesk from './DayDesk';
+import {translate,uiLanguages,storedLanguage,saveLanguage} from './i18n-ui.mjs';
+import {siblings as siblingsOf,addFunction,syncInto,functionNames} from './wedding.mjs';
 import './workspace.css';
+import './features.css';
 
-const tabs=['Events','Assistant','Guests','Venue','Rules','Review','Social','Live','Print','Sharing','History','Actions'];
+const tabs=['Events','Assistant','Guests','Invites','Venue','Rules','Review','Social','Catering','Day plan','Live','Print','Sharing','History','Actions'];
 const history=()=>({past:[],future:[]});
 const title=name=>name.replaceAll('_',' ');
 function migrate() {
@@ -58,6 +64,15 @@ export default function Planner({initial='Events'}) {
   const [social,setSocial]=useState(null), [enabled,setEnabled]=useState(false);
   const [audit,setAudit]=useState(null);
   const [selectedId,select]=useState(''),[saveState,saved]=useState('Opening…');
+  const [lang,setLang]=useState('en'),[online,setOnline]=useState(true);
+  useEffect(()=>{
+    setLang(storedLanguage());setOnline(navigator.onLine);
+    const on=()=>setOnline(true),off=()=>setOnline(false);
+    addEventListener('online',on);addEventListener('offline',off);
+    if('serviceWorker' in navigator&&process.env.NODE_ENV==='production')navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    return ()=>{removeEventListener('online',on);removeEventListener('offline',off);};
+  },[]);
+  const t=key=>translate(lang,key);
   const db=useRef(), records=useRef(new Map()), latest=useRef(null), timeline=useRef(history()), operation=useRef();
   const issues=useMemo(()=>plan?validate(plan):[],[plan]);
   const isCurrent=()=>latest.current===plan;
@@ -85,9 +100,62 @@ export default function Planner({initial='Events'}) {
     latest.current=next;
     setPreview(pending);setFailure(null);setSocial(null);setAudit(null);setPlan(next);
     persist(next,undefined,pending,stored);
+    if(record)syncSiblings(next);
+  }
+  // Person facts and shared rules follow a guest into every function of the same wedding.
+  function syncSiblings(next){
+    if(!next.wedding)return;
+    for(const row of [...records.current.values()]){
+      const other=row.plan;
+      if(other.id===next.id||other.wedding?.id!==next.wedding.id)continue;
+      try{
+        const patched=syncInto(next,other);
+        if(patched)persist(revise(other,patched,'Synced from '+next.wedding.fn,'Wedding sync'),row.checkpoints,null);
+      }catch(e){saved('Sync to '+other.wedding.fn+' failed · '+e.message);}
+    }
+  }
+  // Change another function of this wedding (used by guest replies and check-ins).
+  function saveOther(id,fn,label){
+    const row=records.current.get(id);
+    if(!row)return false;
+    try{
+      if(id===latest.current?.id){
+        const base=latest.current,d=structuredClone(base);
+        fn(d);
+        install(revise(base,d,label,'Guest portal'));
+        return true;
+      }
+      const d=structuredClone(row.plan);
+      fn(d);
+      persist(revise(row.plan,d,label,'Guest portal'),row.checkpoints,null);
+      return true;
+    }catch(e){notify(e.message);return false;}
+  }
+  // Notes that do not change seating (sign-offs, checklists, photo visibility) keep the revision.
+  function annotate(fn){
+    try{
+      const d=structuredClone(latest.current);
+      fn(d);
+      assertStructure(d);
+      const pending=preview?{...preview,base:d}:null;
+      latest.current=d;setPlan(d);setPreview(pending);persist(d,undefined,pending);
+      return true;
+    }catch(e){notify(e.message);return false;}
+  }
+  function newFunction(fn){
+    const sibs=siblingsOf(plan,events);
+    const {wedding,next}=addFunction(plan,fn,Math.max(...sibs.map(p=>p.wedding?.order??0))+1);
+    if(!plan.wedding)annotate(d=>{d.wedding={...wedding,fn:wedding.fn};});
+    open(next);navigate('Guests');notify(fn+' added. Guests were copied with RSVP pending.');
   }
   function open(next,remote=false,sharedReview=null){
     try{
+      const local=remote&&records.current.get(next.id)?.plan;
+      if(local){
+        // Shared copies never carry private rules or notes; keep this device's.
+        next={...next,rules:[...next.rules,...local.rules.filter(r=>r.private&&!next.rules.some(x=>x.id===r.id))],
+          guests:next.guests.map(g=>{const mine=local.guests.find(x=>x.id===g.id);return mine?.notes&&!g.notes?{...g,notes:mine.notes}:g;})};
+      }
       assertStructure(next);
       const switching=latest.current?.id!==next.id;
       timeline.current=history();
@@ -307,8 +375,9 @@ export default function Planner({initial='Events'}) {
     }catch(e){notify(e.message);return false;}
   }
   if(!plan)return <p className="planner-loading">Opening your weddings…</p>;
+  const sibs=siblingsOf(plan,events);
   const props={plan,events,open,remove,edit,command,navigate,issues,notify,preview,failure,accept,reject,
-    request,propose,social,setSocial,audit,setAudit,busy,selectedId,checkpoints};
+    request,propose,social,setSocial,audit,setAudit,busy,selectedId,checkpoints,lang,online,siblings:sibs,saveOther,annotate,newFunction,records};
   const current=plan.finalizedRevision===plan.revision?'Final':plan.approvedRevision===plan.revision?'Approved':'Draft';
   const locked=lockedReason('auto_arrange',plan,state);
   return <div className="planner sb-shell">
@@ -316,20 +385,24 @@ export default function Planner({initial='Events'}) {
     <header className="sb-banner">
       <Link href="/" className="wordmark">बैठक · ShaadiBaithak</Link>
       <button className="sb-event" onClick={()=>navigate('Events')}>{plan.name}<small>{current} r{plan.revision} · {status} · {saveState}</small></button>
+      {!online&&<span className="sb-offline" title="Changes are saved on this device and sync when you reconnect.">{t('Offline')}</span>}
+      <select className="sb-lang" aria-label="Language" value={lang} onChange={e=>{setLang(e.target.value);saveLanguage(e.target.value);}}>
+        {Object.entries(uiLanguages).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
       <AccountButton/>
     </header>
     <nav className="sb-tabs" ref={tabBar} aria-label="Wedding workspace">{tabs.map(t=><button key={t}
-      aria-current={tab===t?'page':undefined} onClick={()=>navigate(t)}>{t}{t==='Review'&&preview&&<span className="sb-dot" aria-label="Proposal waiting"/>}</button>)}</nav>
+      aria-current={tab===t?'page':undefined} onClick={()=>navigate(t)}>{translate(lang,t)}{t==='Review'&&preview&&<span className="sb-dot" aria-label="Proposal waiting"/>}</button>)}</nav>
+    <FunctionBar plan={plan} siblings={sibs} open={open} add={newFunction} label={t('Add function')}/>
     {(notice||busy)&&<div className="sb-notice" role="status">{busy||notice}
       {(!busy||operation.current)&&<button aria-label={busy?'Cancel request':'Dismiss'} onClick={()=>busy?cancel():notify('')}>{busy?'Cancel':'×'}</button>}</div>}
     <div className={tab==='Assistant'?'sb-chat':'sb-body'}>
       {tab!=='Assistant'&&<div className="sb-title">
         <div><small>{plan.practice?'PRACTICE · ':''}{confirmed(plan).length} confirmed · {Object.keys(plan.assignments).length} seated · {count(issues.length,'issue')}</small>
-          <h1>{tab==='Events'?'Wedding overview':tab}</h1></div>
+          <h1>{t(tab==='Events'?'Wedding overview':tab)}</h1></div>
         <div className="planner-actions">
           {tab!=='Venue'&&<>
-          <button className="planner-secondary" disabled={!state.undo} onClick={()=>command('undo')}>Undo</button>
-          <button className="planner-secondary" disabled={!state.redo} onClick={()=>command('redo')}>Redo</button></>}
+          <button className="planner-secondary" disabled={!state.undo} onClick={()=>command('undo')}>{t('Undo')}</button>
+          <button className="planner-secondary" disabled={!state.redo} onClick={()=>command('redo')}>{t('Redo')}</button></>}
           {preview?tab!=='Review'&&<button className="planner-primary" onClick={()=>navigate('Review')}>Review changes</button>:
             <button className="planner-primary" title={locked} disabled={!!locked} onClick={()=>command('auto_arrange')}>{plan.approvedSnapshot?'Repair seating':'Arrange seating'}</button>}
         </div>
@@ -343,12 +416,30 @@ export default function Planner({initial='Events'}) {
         {tab==='Rules'&&<RuleDesk {...props}/>}
         {tab==='Review'&&<ReviewDesk {...props}/>}
         {tab==='Social'&&<SocialDesk {...props}/>}
-        {tab==='Live'&&<LiveDesk key={plan.revision} {...props}/>}
+        {tab==='Live'&&<LiveDesk {...props}/>}
+        {tab==='Invites'&&<InviteDesk {...props}/>}
+        {tab==='Catering'&&<CateringDesk {...props}/>}
+        {tab==='Day plan'&&<DayDesk {...props}/>}
         {tab==='Print'&&<PrintStudio {...props}/>}
         {tab==='Actions'&&<ActionDesk {...props} {...{enabled,setEnabled,state}}/>}
         {tab==='History'&&<History {...props}/>}
       </div>
     </div>
+  </div>;
+}
+
+function FunctionBar({plan,siblings,open,add,label}) {
+  const [adding,setAdding]=useState(false);
+  const used=new Set(siblings.map(p=>p.wedding?.fn));
+  return <div className="sb-functions" aria-label="Wedding functions">
+    {plan.wedding?siblings.map(p=><button key={p.id} aria-current={p.id===plan.id?'true':undefined} onClick={()=>p.id!==plan.id&&open(p)}>
+      {p.wedding.fn}<small>{p.guests.filter(g=>g.rsvp==='confirmed').length}</small></button>)
+      :<span className="sb-functions-hint">One function</span>}
+    {adding?<form onSubmit={e=>{e.preventDefault();const v=e.target.elements.fn.value.trim();if(v){add(v);setAdding(false);}}}>
+      <input name="fn" list="function-names" autoFocus placeholder="e.g. Sangeet" maxLength={40} aria-label="Function name"/>
+      <datalist id="function-names">{functionNames.filter(n=>!used.has(n)).map(n=><option key={n} value={n}/>)}</datalist>
+      <button className="sb-functions-add">Add</button><button type="button" onClick={()=>setAdding(false)} aria-label="Cancel">×</button></form>
+      :<button className="sb-functions-add" onClick={()=>setAdding(true)}>+ {label}</button>}
   </div>;
 }
 

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { confirmed, solverInput, table } from './operations.mjs';
 import './social-live.css';
 import {guestTag,count} from './text.mjs';
+import {WalkIns,CheckIn,HelpList,OfflineCopy} from './LiveExtras';
 
 function Options({results, plan, propose, busy}) {
   if(!results) return null;
@@ -148,8 +149,12 @@ export default function LiveDesk(props) {
   const {plan,navigate}=props;
   const key=plan.id+'-'+plan.revision;
   const blocked=plan.pendingQuestion || plan.requirementsResolved===false || plan.importIssues?.length;
-  return <div className="fit-desk">
-    <section>
+  return <div className="fit-desk ft">
+    <CheckIn {...props}/>
+    <WalkIns {...props}/>
+    <HelpList {...props}/>
+    <OfflineCopy {...props}/>
+    <section className="ft-wide">
       <h2>Venue changes</h2>
       <p>Draft {plan.revision} · {confirmed(plan).length} confirmed · {confirmed(plan).filter(g=>g.present).length} present</p>
       <button onClick={()=>navigate('Guests')}>Update attendance</button>
@@ -157,8 +162,8 @@ export default function LiveDesk(props) {
     {blocked ? <p className="fit-desk-note">Resolve pending instructions and import issues before comparing alternatives.</p> :
       !plan.tables.length || !confirmed(plan).length ? <p className="fit-desk-note">Add tables and confirm guests first.</p> :
       !Object.keys(plan.approved).length ? <p className="fit-desk-note">Approve seating first so you can compare each option with a working plan.</p> : <>
-        <Winter key={'winter'+key} {...props}/>
-        <Replacements key={'replacement'+key} {...props}/>
+        <div className="ft-wide"><Winter key={'winter'+key} {...props}/></div>
+        <div className="ft-wide"><Replacements key={'replacement'+key} {...props}/></div>
       </>}
   </div>;
 }

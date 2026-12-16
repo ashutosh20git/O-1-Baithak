@@ -1,0 +1,128 @@
+// Planner side of the guest portal: what is published, how links are made and how guest
+// replies come back into each function's plan.
+import { seats, occupants, uid } from './operations.mjs';
+import { mealCounts, dinnerWaves, waveFor, mealKinds } from './extras.mjs';
+import { translate } from './i18n-ui.mjs';
+
+export const portalPath = '/api/portal';
+const token = () => crypto.randomUUID().replaceAll('-', '').slice(0, 20);
+
+// Every guest needs a link; every wedding needs a key and secret. Returns true when anything was added.
+export function ensurePortal(p, shared) {
+  let changed = false;
+  if (!p.portal?.key) { p.portal = shared?.key ? { ...shared } : { key: token(), secret: token() + token(), staff: token(), cursor: 0 }; changed = true; }
+  for (const g of p.guests) if (!g.portalToken) { g.portalToken = token(); changed = true; }
+  return changed;
+}
+
+const point = (x, y) => [+(+x || 0).toFixed(2), +(+y || 0).toFixed(2)];
+// The published snapshot never includes notes, rules, phone numbers or other guests' details beyond tablemates' names.
+export function snapshot(plans, lang = 'en') {
+  const first = plans[0];
+  const wedding = { name: first.wedding?.name || first.name, lang, date: first.date };
+  const functions = plans.map(p => {
+    const entrance = p.amenities.find(a => a.type === 'entrance');
+    return { id: p.id, fn: p.wedding?.fn || p.name, date: p.date, venue: p.venue.name || '', width: p.venue.widthMetres, height: p.venue.heightMetres,
+      entrance: entrance ? point(entrance.xMetres, entrance.yMetres) : null,
+      tables: p.tables.map(t => ({ id: t.id, name: t.name, at: point(t.xMetres, t.yMetres), round: !['rectangle', 'banquet', 'row'].includes(t.shape) })),
+      schedule: (p.schedule || []).map(s => ({ time: s.time, title: s.title })) };
+  });
+  const people = new Map();
+  for (const p of plans) {
+    const at = seats(p);
+    const shown = p.approvedSnapshot ? { ...p, assignments: p.approved } : p;
+    for (const g of p.guests) {
+      if (!g.portalToken) continue;
+      const row = people.get(g.id) || { token: g.portalToken, id: g.id, name: g.name, family: g.family || '', meal: g.meal || '', functions: {} };
+      const s = at.get(shown.assignments[g.id]);
+      const mates = s ? occupants(shown, s.t.id).filter(m => m.id !== g.id).map(m => m.name).slice(0, 12) : [];
+      row.functions[p.id] = { rsvp: g.rsvp, checkedIn: !!g.present, table: s?.t.name || '', tableId: s?.t.id || '', chair: s?.c.label || '',
+        mates, dinner: s && p.waves ? waveFor(shown, s.t.id) || '' : '' };
+      people.set(g.id, row);
+    }
+  }
+  const families = new Map();
+  for (const g of people.values()) if (g.family) families.set(g.family, [...(families.get(g.family) || []), g.name]);
+  for (const g of people.values()) g.household = (families.get(g.family) || []).filter(n => n !== g.name).slice(0, 20);
+  const staff = { token: first.portal.staff, functions: plans.map(p => {
+    const meals = mealCounts(p);
+    return { fn: p.wedding?.fn || p.name, date: p.date, plates: meals.plates, kinds: mealKinds,
+      totals: meals.totals, tables: meals.rows.map(({ notes, ...r }) => ({ ...r, notes })),
+      locked: p.mealsLocked ? { at: p.mealsLocked.at, counts: p.mealsLocked.counts } : null,
+      schedule: p.schedule || [], waves: p.waves ? dinnerWaves(p, p.waves).map(w => ({ time: w.time, count: w.count, tables: w.tables.map(t => t.name) })) : [] };
+  }) };
+  return { wedding, functions, guests: [...people.values()], staff };
+}
+
+export async function publish(plans, lang, origin = '') {
+  const p = plans[0];
+  const res = await fetch(origin + portalPath + '/weddings/' + p.portal.key, {
+    method: 'PUT', headers: { 'content-type': 'application/json', 'x-portal-secret': p.portal.secret }, body: JSON.stringify(snapshot(plans, lang)) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'The guest portal is not reachable. Start the API server.');
+  return data;
+}
+
+export async function pull(p, origin = '') {
+  const res = await fetch(origin + portalPath + '/weddings/' + p.portal.key + '/inbox?after=' + (p.portal.cursor || 0),
+    { headers: { 'x-portal-secret': p.portal.secret } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not reach the guest portal.');
+  return data;
+}
+
+// Apply inbox events to one function's plan. Returns a summary of what changed.
+export function applyInbox(p, events, primary) {
+  const summary = { rsvp: 0, added: 0, checkins: 0, requests: 0, photos: 0 };
+  const byToken = new Map(p.guests.map(g => [g.portalToken, g]));
+  p.requests ||= []; p.photos ||= [];
+  for (const e of events) {
+    const g = byToken.get(e.token);
+    if (!g) continue;
+    if (e.type === 'rsvp') {
+      const status = e.functions?.[p.id];
+      if (status && g.rsvp !== status) {
+        g.rsvp = status;
+        if (status !== 'confirmed') { delete p.assignments[g.id]; g.present = false; if (g.attendance === 'present') g.attendance = 'expected'; g.pin = null; }
+        summary.rsvp++;
+      }
+      if (e.meal) g.meal = e.meal;
+      g.repliedAt = e.at;
+      for (const x of e.extra || []) {
+        if (p.guests.some(o => o.name.toLowerCase() === x.name.toLowerCase() && (o.family || '') === (g.family || ''))) continue;
+        p.guests.push({ id: e.id.slice(0, 8) + '-' + x.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20), name: x.name, type: x.type,
+          family: g.family, side: g.side, relation: '', rsvp: status || 'pending', portalToken: undefined, addedBy: g.name });
+        summary.added++;
+      }
+    }
+    if (e.type === 'checkin' && e.fnId === p.id && g.rsvp === 'confirmed' && !g.present) {
+      g.present = true; g.attendance = 'present'; summary.checkins++;
+    }
+    if (primary && e.type === 'request' && !p.requests.some(r => r.id === e.id)) {
+      p.requests.push({ id: e.id, guestId: g.id, name: g.name, text: e.text, at: e.at, status: 'open' }); summary.requests++;
+    }
+    if (primary && e.type === 'photo' && !p.photos.some(r => r.id === e.id)) {
+      p.photos.push({ id: e.id, guestId: g.id, name: g.name, file: e.file, caption: e.caption, at: e.at, hidden: false }); summary.photos++;
+    }
+  }
+  for (const g of p.guests) if (g.portalToken === undefined) delete g.portalToken;
+  return summary;
+}
+
+export const photoUrl = (p, file) => portalPath + '/photo/' + p.portal.key + '/' + file;
+export const guestUrl = (origin, g) => origin + '/guest?t=' + g.portalToken;
+export const staffUrl = (origin, p) => origin + '/staff?t=' + p.portal.staff;
+
+// Indian mobile numbers are often written without the country code.
+export function phoneDigits(phone) {
+  const d = String(phone || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (d.length === 10) return '91' + d;
+  return d.length >= 11 && d.length <= 15 ? d : '';
+}
+export function whatsapp(phone, text) {
+  const d = phoneDigits(phone);
+  return (d ? 'https://wa.me/' + d : 'https://wa.me/') + '?text=' + encodeURIComponent(text);
+}
+export const inviteText = (lang, g, wedding, link, kind = 'inviteMessage') =>
+  translate(lang, kind, { name: g.name.split(' ')[0], wedding, link });
+export { uid };

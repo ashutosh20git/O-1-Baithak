@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { confirmed, seats, solverInput, validate } from './operations.mjs';
 import './social-live.css';
-import {guestTag} from './text.mjs';
+import {happiness,betterSeat} from './extras.mjs';
+import './features.css';
+import {guestTag,count} from './text.mjs';
 
 const labels = {
   possible_match_elsewhere:'Possible match elsewhere', no_qualifying_match_in_data:'No qualifying match in the data',
@@ -202,6 +204,26 @@ function Neighbors({plan, names, edit, request, notify, busy, propose, audit, se
   </section>;
 }
 
+// Per-table happiness with one-click fixes for guests who know nobody at their table.
+function Happiness({plan,command}) {
+  const scores=useMemo(()=>happiness(plan),[plan]);
+  const [all,showAll]=useState(false);
+  if(!scores.length)return <section className="ft-wide"><h2>Table happiness</h2><p className="ft-empty">Seat guests to see how comfortable each table is.</p></section>;
+  const avg=Math.round(scores.reduce((s,t)=>s+t.score,0)/scores.length);
+  const names=new Map(plan.guests.map(g=>[g.id,g.name]));
+  const shown=all?scores:scores.slice(0,6);
+  return <section className="ft-wide">
+    <div className="ft-head"><div><h2>Table happiness</h2><p>Does everyone know someone? Scores count family, relation, shared interests and guest preferences.</p></div>
+      <div className="ft-stats" style={{margin:0}}><div className={avg<60?'warn':'good'}>Average<b>{avg}</b></div><div>Tables below 60<b>{scores.filter(t=>t.score<60).length}</b></div></div></div>
+    <ul className="ft-list">{shown.map(t=><li key={t.tableId}>
+      <span className={'ft-score '+(t.score<50?'low':t.score<75?'mid':'')}>{t.score}</span>
+      <span><b>{t.name}</b> · {count(t.size,'guest')}<small>{t.reasons.join(' · ')}</small>
+        {t.lonely.map(id=>{const fix=betterSeat(plan,id);return <small key={id}>{names.get(id)}{fix?<> — <button className="social-fix" onClick={()=>command('seat_guest',{guestId:id,chairId:fix.chairId})}>Move to {fix.table}</button></>:' — no better free chair'}</small>;})}</span>
+    </li>)}</ul>
+    {scores.length>6&&<button onClick={()=>showAll(!all)}>{all?'Show fewer':'Show all '+scores.length+' tables'}</button>}
+  </section>;
+}
+
 export default function SocialDesk(props) {
   const {plan,command,navigate,notify,request,busy,social,setSocial}=props;
   const [id,setId]=useState('');
@@ -212,6 +234,7 @@ export default function SocialDesk(props) {
     catch(err){notify(err.message);}
   }
   return <div className="fit-desk">
+    <Happiness plan={plan} command={command}/>
     <section>
       <h2>Interest profiles</h2>
       {plan.practice && <p className="fit-desk-note">These are sample interests for the practice wedding.</p>}

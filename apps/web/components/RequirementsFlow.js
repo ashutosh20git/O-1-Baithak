@@ -3,7 +3,8 @@
 import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_MIB, MAX_GUESTS } from '@baithak/config/limits';
 import { rosterFor, chatLayout, sceneFor, localIntent, arrivalPatch } from './chat-plan.mjs';
 import { solverInput, uid } from './operations.mjs';
-import { readCommand } from './commands.mjs';
+import { readCommand, checkRule, mutate } from './commands.mjs';
+import { relationCommand } from './extras.mjs';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { apiFetch } from './Session';
 import VoiceInput from './VoiceInput';
@@ -212,6 +213,24 @@ export default function RequirementsFlow({plan, onChat, navigate, command, reque
       const matching=choices.filter(c=>[c.ref,c.label,...c.label.split(' · ')].some(s=>s.toLowerCase()===message.toLowerCase()));
       const picked=matching.length===1&&matching[0];
       const clarified=picked?.instruction || message;
+      // "Seat all the groom's Masis together" becomes a preference over guests with that relation.
+      const related = !patch && message && !preview && relationCommand(working, clarified);
+      if (related) {
+        let reply = 'I could not find two or more ' + (related.side ? related.side + '’s side ' : '') + related.relation + ' guests. Set Relation and Side in Guests first.';
+        let rules;
+        if (related.rule) {
+          try {
+            checkRule(working, related.rule);
+            const d = structuredClone(working);
+            mutate(d, 'add_constraint', { rule: related.rule });
+            rules = d.rules;
+            reply = 'Added a preference to seat ' + related.guests.map(g => g.name).join(', ') + ' together. Arrange seating to apply it.';
+          } catch (e) { reply = e.message; }
+        }
+        save(addAnswer(draft, message, { message: reply }), rules ? { rules } : undefined);
+        setText('');
+        return;
+      }
       try { local = !patch && message && localIntent(working,clarified); }
       catch(e) {
         turns.push({role:'assistant',text:e.message,choices:e.choices});

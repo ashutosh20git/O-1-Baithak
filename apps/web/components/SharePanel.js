@@ -7,6 +7,7 @@ import FamilyAccess from './FamilyAccess';
 import VenueMap from './VenueMap';
 import { venueModel } from './venue-model.mjs';
 import { packReview, unpackReview } from './revisions.mjs';
+import { publicCopy } from './extras.mjs';
 
 const call = data => requestEvent(apiFetch, data);
 const describe = event => roles[event.role] + ' · shared version ' + event.version;
@@ -48,7 +49,12 @@ export default function SharePanel({ plan, preview, onOpen, onStatus }) {
         data.id = shared.id;
         data.version = shared.version;
       }
-      if (action === 'save' || action === 'create') data.plan = packReview(start,preview);
+      // Private family rules and planner notes stay on this device.
+      if (action === 'save' || action === 'create') {
+        data.plan = publicCopy(packReview(start,preview));
+        const patch = data.plan.pendingReview?.patch;
+        if (patch?.rules) patch.rules = patch.rules.filter(r => !r.private);
+      }
       const result = await call(data);
       if (result.unchanged) return;
       if (action === 'list') { setDirectory(result); setError(''); return; }
