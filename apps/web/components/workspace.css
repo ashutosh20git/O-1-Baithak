@@ -1,0 +1,43 @@
+.sb-shell {display:flex;flex-direction:column;min-height:100dvh;line-height:1.5;font-size:14px}
+.sb-shell:has(.sb-chat){height:100dvh;overflow:hidden}
+.sb-banner{display:flex;align-items:center;gap:24px;padding:12px clamp(14px,4vw,56px);background:linear-gradient(115deg,#410008,#711b20 65%,#50030c);color:#ffe6ad}
+.sb-banner .wordmark{color:#ffe6ad;font:500 23px/1.3 Georgia,serif;white-space:nowrap;letter-spacing:-.03em}
+.sb-event,.sb-tabs button,.sb-notice button{font:inherit;cursor:pointer;border:none;background:transparent;color:inherit}
+.sb-event{text-align:left;margin-right:auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-event small{display:block;color:#eddac9;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.sb-tabs{display:flex;align-items:stretch;flex:none;overflow:auto;background:#fffdf9;border-bottom:1px solid #dfd1c5;padding:0 clamp(6px,3vw,40px);scrollbar-width:thin}
+.sb-tabs button{flex:1;padding:13px 14px;border-bottom:3px solid transparent;color:#6b5048;font-size:13px;font-weight:600}
+.sb-tabs button:hover,.sb-tabs button[aria-current]{color:#7d1930;background:#fbf0e8;border-color:#9f5244}
+.sb-notice{padding:9px 4%;background:#ffedcf;display:flex;align-items:center;justify-content:space-between;gap:14px;color:#58202a;overflow-wrap:anywhere;position:sticky;top:0;z-index:8}
+.sb-notice button{font-weight:700;min-width:38px;min-height:30px}
+.sb-body{width:min(100%,1560px);margin:0 auto;padding:22px clamp(14px,4vw,56px) 60px;min-width:0;overflow-wrap:anywhere}
+.sb-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px;gap:8px}
+.sb-title small{color:#836453;font-size:12px;font-weight:600}
+.sb-title h1{font:400 clamp(28px,3.3vw,44px)/1.2 Georgia,serif;color:#6b2532;letter-spacing:-.035em;margin:5px 0}
+.sb-title .planner-actions{margin:0}
+.sb-shell .planner-panel,.sb-shell .planner-primary,.sb-shell .planner-secondary{border-radius:10px}
+.sb-shell .planner-primary,.sb-shell .planner-secondary{font-size:13px;padding:10px 15px;white-space:normal}
+.sb-shell .planner-panel{padding:clamp(15px,2vw,26px)}
+.sb-shell .planner-line small,.sb-shell .muted{color:#795f53;font-size:12px}
+.sb-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.sb-two pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.sb-chat{min-height:0;flex:1}
+.sb-chat .sb-panel,.sb-chat .chat-page{height:100%;min-height:0}
+.chat-tools{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;background:#fff9f0}
+.chat-tools:not(:empty){padding:8px}
+.chat-tools details{max-height:140px;overflow:auto}
+.sb-chat .composer{margin-bottom:12px}
+.sb-shell .reply p{white-space:pre-line}
+@media(max-width:740px){
+.sb-two{display:block}
+.sb-banner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding-block:8px}
+.sb-banner .wordmark{font-size:18px}
+.sb-banner .account-action{grid-column:2;grid-row:1}
+.sb-event{grid-column:1/-1;padding:0;font-size:12px;max-width:100%}
+.sb-event small{display:inline;padding-left:8px}
+.sb-tabs button{padding:10px}
+.sb-title .planner-actions{gap:5px}
+.sb-title .planner-actions button{padding:8px 10px;font-size:12px}
+.sb-body{padding-top:12px}
+}
+@media(prefers-reduced-motion:reduce){.sb-shell *{animation:none!important;transition:none!important}}

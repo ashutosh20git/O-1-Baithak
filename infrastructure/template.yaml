@@ -1,7 +1,15 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: ShaadiBaithak private document ingestion foundation
+Description: ShaadiBaithak private guest lists, seating, shared event revisions and change notifications
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
 Parameters:
+  QlooKeyParameter:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^/[a-zA-Z0-9_./-]+$'
+    Description: Optional absolute path of an SSM SecureString containing the Qloo API key
   SolverImage:
     Type: String
     Description: Private ECR image URI with immutable tag or digest
@@ -13,6 +21,7 @@ Parameters:
     Default: ''
     Description: Optional Bedrock model or inference profile ARN for reviewed instruction suggestions
 Conditions:
+  HasQlooKey: !Not [!Equals [!Ref QlooKeyParameter, '']]
   HasBedrockModel: !Not [!Equals [!Ref BedrockModelArn, '']]
 Resources:
   Drafts:
@@ -50,6 +59,104 @@ Resources:
             ApiId: !Ref IngestionApi
             Path: /api/draft
             Method: POST
+  SharedEvents:
+    Type: AWS::DynamoDB::Table
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Keep event access, version pointers, backups and short-lived subscription records together.
+        must: Preserve conditional version checks and the account membership index.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+  EventSocket:
+    Type: AWS::ApiGatewayV2::Api
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Signal collaborators when to fetch a newer event revision.
+        must: Send no event data through this socket.
+    Properties:
+      Name: !Sub '${AWS::StackName}-updates'
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: '$request.body.action'
+  EventFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Authorize shared plan reads and conditional saves with Cognito.
+        must: Require a one-time ticket for socket connections and enforce roles on every read.
+    Properties:
+      CodeUri: ../.aws-sam/shared/
+      Handler: events.handler
+      Runtime: python3.12
+      Timeout: 26
+      MemorySize: 512
+      Environment:
+        Variables:
+          EVENTS: !Ref SharedEvents
+          BUCKET: !Ref DocumentBucket
+          SOCKET: !Sub '${EventSocket}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:Query]
+              Resource: !GetAtt SharedEvents.Arn
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${DocumentBucket.Arn}/shared/*'
+            - Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${EventSocket}/live/POST/@connections/*'
+      Events:
+        Shared:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/events
+            Method: POST
+  EventSocketIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Metadata:
+      com.aws.cloudformation.Context: {why: Use the event service to validate tickets., must: Forward the connection context.}
+    Properties:
+      ApiId: !Ref EventSocket
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${EventFunction.Arn}/invocations'
+  EventSocketConnect:
+    Type: AWS::ApiGatewayV2::Route
+    Metadata:
+      com.aws.cloudformation.Context: {why: Register a subscriber., must: Validate each ticket before accepting.}
+    Properties:
+      ApiId: !Ref EventSocket
+      RouteKey: '$connect'
+      Target: !Sub 'integrations/${EventSocketIntegration}'
+  EventSocketPermission:
+    Type: AWS::Lambda::Permission
+    Metadata:
+      com.aws.cloudformation.Context: {why: Permit connection registration., must: Scope invocation to this API and stage.}
+    Properties:
+      FunctionName: !GetAtt EventFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${EventSocket}/live/$connect'
+  EventSocketStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: EventSocketConnect
+    Metadata:
+      com.aws.cloudformation.Context: {why: Publish change notifications., must: Keep the stage name consistent with the callback URL.}
+    Properties:
+      ApiId: !Ref EventSocket
+      StageName: live
+      AutoDeploy: true
   PlannerPool:
     Type: AWS::Cognito::UserPool
     Properties:
@@ -159,12 +266,39 @@ Resources:
             PayloadFormatVersion: '2.0'
   SolverFunction:
     Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Run validated seating, replacement and profile requests.
+        must: Read only the configured interest service credential.
     Properties:
       PackageType: Image
       ImageUri: !Ref SolverImage
       Timeout: 30
       MemorySize: 3008
+      Environment:
+        Variables:
+          QLOO_KEY_PARAMETER: !Ref QlooKeyParameter
+      Policies:
+        - !If
+          - HasQlooKey
+          - Statement:
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${QlooKeyParameter}'
+          - !Ref AWS::NoValue
       Events:
+        replacements:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/replacements
+            Method: POST
+        profiles:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/profiles
+            Method: POST
         solve:
           Type: HttpApi
           Properties:
@@ -204,6 +338,9 @@ Resources:
             - Effect: Allow
               Action: s3:GetObject
               Resource: !Sub '${DocumentBucket.Arn}/documents/*'
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${DocumentBucket.Arn}/graphs/*'
       Events:
         Import:
           Type: HttpApi
@@ -247,6 +384,10 @@ Resources:
         Enabled: true
   InterpretationApi:
     Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Resolve chat against private uploads and authorized shared rosters.
+        must: Recheck current event role and document identity before reading shared snapshots.
     Properties:
       CodeUri: ../services/solver/baithak/
       Handler: ai_jobs.handler
@@ -256,6 +397,8 @@ Resources:
       Environment:
         Variables:
           WORKER: !Ref InterpretationWorker
+          SHARED_EVENTS: !Ref SharedEvents
+          S3_BUCKET: !Ref DocumentBucket
           JOBS: !Ref InterpretationJobs
           ROUTING: /baithak/ai/routing
       Policies:
@@ -264,8 +407,17 @@ Resources:
               Action: ssm:GetParameter
               Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/baithak/ai/routing'
             - Effect: Allow
-              Action: dynamodb:GetItem
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
               Resource: !GetAtt InterpretationJobs.Arn
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt SharedEvents.Arn
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${DocumentBucket.Arn}/shared/*'
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${DocumentBucket.Arn}/graphs/*'
             - Effect: Allow
               Action: lambda:InvokeFunction
               Resource: !GetAtt InterpretationWorker.Arn

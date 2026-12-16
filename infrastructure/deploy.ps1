@@ -7,6 +7,7 @@ param(
   [Parameter(Mandatory)][string]$AmplifyAppId,
   [string]$Branch = 'main',
   [string]$BedrockModelArn,
+  [ValidatePattern('^/[a-zA-Z0-9_./-]+$')][string]$QlooKeyParameter,
   [string]$LocalImage,
   [string]$PublishedImage,
   [switch]$WebOnly
@@ -36,6 +37,8 @@ try {
   $image = "${repo}:$tag"
   node infrastructure/build-ingestion.mjs .aws-sam/ingestion
   Assert-BaithakSuccess
+  python infrastructure/drafts/build.py
+  Assert-BaithakSuccess
   if ($PublishedImage) {
     if (!$PublishedImage.StartsWith("${repo}:")) { throw 'Unexpected repository' }
     $image = $PublishedImage
@@ -55,6 +58,7 @@ try {
   Assert-BaithakSuccess
   $parameters = @("AllowedOrigin=$origin","SolverImage=$image")
   if ($BedrockModelArn) { $parameters += "BedrockModelArn=$BedrockModelArn" }
+  if ($QlooKeyParameter) { $parameters += "QlooKeyParameter=$QlooKeyParameter" }
   aws cloudformation deploy @cli --template-file .aws-sam/cloud.yaml --stack-name baithak --capabilities CAPABILITY_IAM --parameter-overrides @parameters --no-fail-on-empty-changeset
   Assert-BaithakSuccess
   }

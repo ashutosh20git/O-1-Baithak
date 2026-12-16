@@ -1,0 +1,17 @@
+﻿.review-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.review-comparison figure{margin:0;min-width:0;background:#fcf7ef;border:1px solid #eadac5;border-radius:10px;overflow:hidden}
+.review-comparison figcaption{padding:10px 14px;color:#694735;font-weight:600}
+.review-room{position:relative}
+.review-room .room-vector{display:block;width:100%}
+.review-room svg[aria-hidden=true]{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.review-changes tr[aria-selected=true]{background:#e7f1fa}
+.review-changes td:first-child button{border:0;background:transparent;color:#1e648a;padding:4px 0;text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){
+  .review-pointer{animation:review-travel 1.15s cubic-bezier(.16,.74,.39,1) both}
+  @keyframes review-travel{
+    0%{opacity:0;transform:translate(var(--origin-x),var(--origin-y))}
+    15%{opacity:1;transform:translate(var(--origin-x),var(--origin-y))}
+    100%{transform:translate(0,0)}
+  }
+}
+@media(prefers-reduced-motion:reduce){.review-replay{display:none}}

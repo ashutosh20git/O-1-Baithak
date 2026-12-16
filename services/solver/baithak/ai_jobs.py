@@ -10,15 +10,15 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 if __package__:
     from .ai import interpret
-    from .limits import MAX_GUESTS, MAX_TABLES
+    from . import chat
 else:
     from ai import interpret
-    from limits import MAX_GUESTS, MAX_TABLES
+    import chat
 
 
 def reply(code, value):
     return {'statusCode': code, 'headers': {'Content-Type': 'application/json', 'Cache-Control': 'no-store'},
-            'body': json.dumps(value)}
+            'body': json.dumps(value, ensure_ascii=False, separators=(',', ':'))}
 
 
 def routing():
@@ -52,26 +52,25 @@ def handler(event, context):
                 return reply(410, {'error': 'Suggestions expired. Please retry.'})
             result = json.loads(item['result']['S'])
             return reply(422 if 'error' in result else 200, result)
-        if 'audio' in data or data.get('action') not in (None, 'config'):
+        if 'audio' in data or data.get('action') not in (None, 'config', 'graph'):
             return reply(400, {'error': 'Only text instructions are supported.'})
-        route = routing()
+        if data.get('action') == 'graph':
+            return reply(200, chat.read_graph(owner, data))
         if data.get('action') == 'config':
-            return reply(200, route)
+            return reply(200, routing())
+        if 'requirements' in data:
+            plan, immediate = chat.prepare(data, owner)
+            if immediate:
+                return reply(422 if 'error' in immediate else 200, immediate)
+        route = routing()
         if data.get('interpretationProvider') != route['provider']:
             return reply(409, {'error': 'The AI provider changed. Review it and try again.'})
-        plan = {k: data[k] for k in ('interpretationProvider', 'requirements', 'guests', 'tables')}
-        if (not isinstance(plan['requirements'], str) or not 1 <= len(plan['requirements'].strip()) <= 10000
-                or not isinstance(plan['guests'], list) or len(plan['guests']) > MAX_GUESTS
-                or not isinstance(plan['tables'], list) or len(plan['tables']) > MAX_TABLES):
+        if 'requirements' not in data:
             return reply(400, {'error': 'Invalid seating request.'})
-        for group, fields in [('guests', ('id','name','family')), ('tables', ('id','name'))]:
-            plan[group] = [{key: row.get(key, '') for key in fields} for row in plan[group]]
-        if 'conversation' in data:
-            if not isinstance(data['conversation'], dict):
-                return reply(400, {'error':'Invalid conversation.'})
-            plan['conversation'] = data['conversation']
         return enqueue(owner, {'route': route, 'plan': plan})
-    except (AttributeError, KeyError, TypeError, ValueError):
+    except ValueError as exc:
+        return reply(400, {'error': str(exc)})
+    except (AttributeError, KeyError, TypeError):
         return reply(400, {'error': 'Invalid request or model configuration.'})
 
 
@@ -80,6 +79,21 @@ def enqueue(owner, work):
     payload = json.dumps({'job': owner + '/' + job, **work}, ensure_ascii=False, separators=(',',':')).encode()
     if len(payload) > 1024 * 1024:
         return reply(413, {'error': 'The request is too large for AI interpretation.'})
+    # Conditional increment is shared across concurrent API instances. Polling
+    # and graph-only turns never consume this account's allowance.
+    minute = int(time.time()) // 60
+    try:
+        boto3.client('dynamodb').update_item(
+            TableName=os.environ['JOBS'], Key={'job': {'S': f'quota/{owner}/{minute}'}},
+            UpdateExpression='SET #expires = :expiry ADD #requests :one',
+            ConditionExpression='attribute_not_exists(#requests) OR #requests < :limit',
+            ExpressionAttributeNames={'#expires': 'expires', '#requests': 'requests'},
+            ExpressionAttributeValues={':one': {'N': '1'}, ':limit': {'N': str(chat.REQUESTS_PER_MINUTE)},
+                                       ':expiry': {'N': str((minute + 2) * 60)}})
+    except ClientError as exc:
+        if exc.response['Error']['Code'] == 'ConditionalCheckFailedException':
+            return reply(429, {'error': chat.LIMIT_MESSAGE})
+        raise
     boto3.client('lambda').invoke(FunctionName=os.environ['WORKER'], InvocationType='Event', Payload=payload)
     return reply(202, {'job': job})
 

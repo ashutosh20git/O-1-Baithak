@@ -1,64 +1,151 @@
-"""Evidence-based social fit from explicitly entered interest tags."""
+﻿"""Population-calibrated interest evidence, reusable across candidate repairs."""
 from collections import Counter, defaultdict
-from math import log, sqrt
+from math import log
+from random import Random
 
-def percentile(values, fraction):
-    if not values: return None
-    ordered = sorted(values)
-    position = (len(ordered) - 1) * fraction
-    low = int(position); high = min(low + 1, len(ordered) - 1)
-    return ordered[low] + (ordered[high] - ordered[low]) * (position - low)
+import numpy as np
+
+from seating_rules import SeatingRules
+
+
+class Profiles:
+    def __init__(self, guests):
+        self.tags = {g['id']: {tag.strip().casefold() for tag in g.get('interests', []) if tag.strip()}
+                     for g in guests}
+        self.index = {g: i for i, g in enumerate(g for g in self.tags if self.tags[g])}
+        self.threshold = None
+        self.possible = set()
+        n = len(self.index)
+        if n < 2:
+            return
+        # Index by tag so sparse profiles do not allocate a guest-by-vocabulary grid.
+        postings = defaultdict(list)
+        for g, i in self.index.items():
+            for tag in sorted(self.tags[g]):
+                postings[tag].append(i)
+        matrix = np.zeros((n, n), dtype=np.float64)
+        for ids in postings.values():
+            weight = log((1+n)/(1+len(ids))) + 1
+            matrix[np.ix_(ids, ids)] += weight * weight
+        norm = np.sqrt(matrix.diagonal())
+        matrix /= norm[:, None]
+        matrix /= norm[None, :]
+        np.fill_diagonal(matrix, 0)
+        pairs = np.concatenate([matrix[i, i+1:] for i in range(n-1)])
+        p70, p90 = np.percentile(pairs, [70, 90], overwrite_input=True)
+        scale = .6 / p90 if p90 else 1
+        matrix *= scale
+        np.minimum(matrix, 1, out=matrix)
+        self.threshold = float(min(1, p70 * scale))
+        self.similarity = matrix
+        self.possible = {g for g, i in self.index.items() if self.qualifies(matrix[i].max())}
+
+    def qualifies(self, value):
+        return value > 0 and self.threshold is not None and value >= self.threshold
+
+    def pair(self, a, b):
+        return float(self.similarity[self.index[a], self.index[b]])
+
+    def table(self, members, evidence=None):
+        usable = [g for g in members if g in self.index]
+        fits, isolated = [], 0
+        for g in usable:
+            scores = [(self.pair(g, other), other) for other in usable if other != g]
+            fit = sum(v for v, _ in scores) / len(scores) if scores else None
+            if fit is not None:
+                fits.append(fit)
+            best, mate = max(scores, default=(0, None))
+            if len(self.index) < 2:
+                status = 'insufficient_evidence'
+            elif self.qualifies(best):
+                status = 'connected'
+            elif g in self.possible:
+                status = 'possible_match_elsewhere'
+                isolated += 1
+            else:
+                status = 'no_qualifying_match_in_data'
+            if evidence is not None:
+                evidence[g] = dict(status=status, fit=fit, closestGuestId=mate, closestFit=best if mate else None,
+                                   sharedTags=sorted(self.tags[g] & self.tags[mate]) if mate else [])
+        return (min(fits) if fits else None, sum(fits)/len(fits) if fits else None, isolated)
+
+    def aggregate(self, stats):
+        usable = [row for row in stats if row[0] is not None]
+        if not usable:
+            return None
+        return (.6 * min(row[0] for row in usable) + .4 * sum(row[1] for row in usable)/len(usable)
+                - sum(row[2] for row in stats)/len(self.index))
+
+
+def randomized(rules, assignment, rng):
+    """A seeded legal shuffle, not a claim of uniform sampling."""
+    draft = dict(assignment)
+    guests = list(draft)
+    chairs = list(rules.chairs)
+    if not guests or not chairs:
+        return draft
+    occupants = {cid: g for g, cid in draft.items()}
+    for _ in range(min(3000, 5*len(guests))):
+        g, cid = rng.choice(guests), rng.choice(chairs)
+        other, before = occupants.get(cid), draft[g]
+        if before == cid:
+            continue
+        changes = {g: cid}
+        if other is not None:
+            changes[other] = before
+        original = {guest: draft[guest] for guest in changes}
+        draft.update(changes)
+        if rules.valid(draft, changes):
+            occupants.pop(before)
+            occupants.update({c: p for p, c in changes.items()})
+        else:
+            draft.update(original)
+    return draft
+
+
+def _card(tid, members, profiles):
+    counts = Counter(t for g in members for t in profiles.tags[g])
+    shared = sorted(t for t, n in counts.items() if n > 1)
+    if not shared:
+        return dict(tableId=tid, sharedTags=[], guestIds=[], evidence=False,
+                    topic='What is a celebration you remember fondly?')
+    tag = max(shared, key=counts.get)
+    return dict(tableId=tid, sharedTags=[tag], guestIds=[g for g in members if tag in profiles.tags[g]],
+                evidence=True, topic=f'What got you interested in {tag}?')
+
 
 def score(plan, assignments=None):
-    guests = [g for g in plan.get('guests', []) if g.get('rsvp', 'confirmed') == 'confirmed']
-    assignments = assignments if assignments is not None else plan.get('approved', {})
-    table_for_chair = {c['id']: t['id'] for t in plan.get('tables', []) for c in t.get('chairs', [])}
-    tags = {g['id']: {str(v).strip().casefold() for v in g.get('interests', []) if str(v).strip()} for g in guests}
-    usable = [g['id'] for g in guests if tags[g['id']]]
-    df = Counter(tag for gid in usable for tag in tags[gid])
-    weights = {tag: log((1 + len(usable)) / (1 + count)) + 1 for tag, count in df.items()}
-    norms = {gid: sqrt(sum(weights[tag] ** 2 for tag in tags[gid])) for gid in usable}
-    raw, evidence = {}, {}
-    for index, left in enumerate(usable):
-        for right in usable[index + 1:]:
-            pair = tuple(sorted((left, right)))
-            shared = tags[left] & tags[right]
-            raw[pair] = sum(weights[tag] ** 2 for tag in shared) / (norms[left] * norms[right])
-            evidence[pair] = sorted(shared)
-    p90 = percentile(list(raw.values()), .9)
-    scale = .6 / p90 if p90 else 1
-    similarities = {pair: min(1, value * scale) for pair, value in raw.items()}
-    threshold = percentile(list(similarities.values()), .7)
-    tables = defaultdict(list)
-    for gid, cid in assignments.items():
-        if gid in tags and cid in table_for_chair: tables[table_for_chair[cid]].append(gid)
-    fits, isolated = {}, []
-    for g in guests:
-        gid = g['id']; table = table_for_chair.get(assignments.get(gid))
-        if gid not in norms:
-            fits[gid] = {'status':'insufficient_evidence', 'fit':None, 'closestGuestId':None, 'sharedTags':[]}
-            continue
-        if table is None:
-            fits[gid] = {'status':'unseated', 'fit':None, 'closestGuestId':None, 'sharedTags':[]}
-            continue
-        mates = [other for other in tables.get(table, []) if other != gid and other in norms]
-        scores = [(similarities[tuple(sorted((gid, other)))], other) for other in mates]
-        closest = max(scores, default=None)
-        fit = sum(value for value, _ in scores) / len(scores) if scores else None
-        available = [similarities[tuple(sorted((gid, other)))] for other in usable if other != gid]
-        qualifies = lambda value: value > 0 and threshold is not None and value >= threshold
-        if not available: state = 'insufficient_evidence'
-        elif closest and qualifies(closest[0]): state = 'connected'
-        elif any(qualifies(value) for value in available): state = 'possible_match_elsewhere'
-        else: state = 'no_qualifying_match_in_data'
-        if state in ('possible_match_elsewhere', 'no_qualifying_match_in_data'): isolated.append(gid)
-        fits[gid] = {'status':state, 'fit':fit, 'closestGuestId':closest[1] if closest else None, 'sharedTags':evidence[tuple(sorted((gid, closest[1])))] if closest else []}
-    cohesion = {}
-    for table, members in tables.items():
-        pairs = [similarities[tuple(sorted((a, b)))] for i, a in enumerate(members) for b in members[i+1:] if a in norms and b in norms]
-        cohesion[table] = sum(pairs) / len(pairs) if pairs else None
-    known_fits = [v['fit'] for v in fits.values() if v['fit'] is not None]
-    known_cohesion = [v for v in cohesion.values() if v is not None]
-    avoidable = sum(1 for v in fits.values() if v['status'] == 'possible_match_elsewhere') / len(usable) if usable else None
-    social_score = .6 * min(known_fits) + .4 * (sum(known_cohesion)/len(known_cohesion)) - avoidable if known_fits and known_cohesion and avoidable is not None else None
-    return {'guestFit': fits, 'tableCohesion': cohesion, 'socialScore': social_score, 'isolationThreshold': threshold, 'profileCoverage': len(usable) / len(guests) if guests else 0, 'isolatedGuestIds': isolated, 'baseline': None, 'notice': 'Scores use planner-entered tags only; missing evidence remains unknown.'}
+    rules = SeatingRules(plan)
+    assignment = assignments if assignments is not None else plan.get('approved', {})
+    profiles = Profiles(rules.guests.values())
+    # Return one row of the matrix using the same calibration as the table evidence.
+    # The client already has both profiles and can show the tags they share.
+    guest = plan.get('compareGuestId', next(iter(profiles.index), next(iter(rules.guests), None)))
+    if guest is not None and guest not in rules.guests:
+        raise ValueError('Choose a confirmed guest to compare.')
+    pairs = {other: profiles.pair(guest, other) if guest in profiles.index and other in profiles.index else None
+             for other in rules.guests if other != guest}
+    seed = int(plan.get('seed', 42))
+    def groups(seats):
+        result = {tid: [] for tid in rules.tables}
+        for gid, cid in seats.items():
+            if gid in rules.guests and cid in rules.table:
+                result[rules.table[cid]].append(gid)
+        return result
+    fits = {g: dict(status='unseated' if g in profiles.index else 'insufficient_evidence',
+                    fit=None, closestGuestId=None, closestFit=None, sharedTags=[]) for g in rules.guests}
+    tables = groups(assignment)
+    stats = {tid: profiles.table(members, fits) for tid, members in tables.items()}
+    baseline = None
+    if rules.valid(assignment) and len(profiles.index) > 1:
+        sample = randomized(rules, assignment, Random(seed))
+        value = profiles.aggregate([profiles.table(members) for members in groups(sample).values()])
+        baseline = dict(seed=seed, socialScore=value, method='Seeded legal chair exchanges')
+    isolated = [g for g, f in fits.items() if f['status'] in ('possible_match_elsewhere', 'no_qualifying_match_in_data')]
+    return dict(guestFit=fits, tableCohesion={tid: row[1] for tid, row in stats.items()},
+                compatibility=dict(guestId=guest, pairs=pairs),
+                lowestFit=min((s[0] for s in stats.values() if s[0] is not None), default=None),
+                socialScore=profiles.aggregate(stats.values()), isolationThreshold=profiles.threshold,
+                profileCoverage=len(profiles.index)/len(fits) if fits else 0, isolatedGuestIds=isolated,
+                baseline=baseline, cards=[_card(t, m, profiles) for t, m in tables.items()],
+                notice='Scores use supplied interest tags. Missing evidence remains unknown.')

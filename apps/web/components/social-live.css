@@ -1,0 +1,31 @@
+﻿.fit-desk{display:grid;gap:18px;min-width:0;max-width:100%;color:#55392d;font:13px/1.55 'DM Sans',system-ui,sans-serif;overflow-wrap:anywhere}
+.fit-desk section{padding:clamp(16px,2vw,26px);border-radius:14px;background:#fffdfa;border:1px solid #eadfd1;min-width:0}
+.fit-desk h2,.fit-desk h3{font:600 23px/1.25 'Karma',Georgia,serif;color:#67242f;margin:0 0 12px}
+.fit-desk h3{font-size:19px}
+.fit-desk p{color:#725d50;margin:8px 0 16px}
+.fit-desk label{display:grid;gap:5px;font-weight:600;min-width:0;color:#674e3f;font-size:12px}
+.fit-desk :is(select,input,textarea,button){font:inherit;color:#53382b;min-width:0;max-width:100%;padding:10px;border-radius:8px;border:1px solid #ddcbb8;background:#fff;box-sizing:border-box}
+.fit-desk :is(select,textarea,input:not([type=checkbox])){width:100%;display:block}
+.fit-desk button,.fit-desk summary{font-weight:600;cursor:pointer;color:#762d31}
+.fit-desk button{padding:10px 15px}
+.fit-desk button:hover:not(:disabled){background:#f6e7d9}
+.fit-desk button.fit-desk-primary{background:#762d31;color:white;border-color:#762d31}
+.fit-desk button.fit-desk-primary:hover:not(:disabled){background:#913944}
+.fit-desk button:disabled{cursor:not-allowed;opacity:.55}
+.fit-desk :focus-visible{outline:2px solid #246964;outline-offset:2px}
+.fit-desk-fields,.fit-desk-scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:14px;align-items:end;margin:16px 0}
+.fit-desk-actions,.fit-desk-row,.fit-desk label.fit-desk-choice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.fit-desk label.fit-desk-choice{flex-wrap:nowrap;cursor:pointer}
+.fit-desk input[type=checkbox]{accent-color:#762d31;flex:0 0 16px;height:16px}
+.fit-desk-scores{border-block:1px solid #ece2d3;padding:12px 0;align-items:start}
+.fit-desk-scores b{display:block;color:#762d31;font:600 26px/1.3 'Karma',Georgia,serif}
+.fit-desk-note{padding:14px;background:#faf1e5;border-left:3px solid #a9643d}
+.fit-desk-row{justify-content:space-between;border-bottom:1px solid #ebe1d4;padding-bottom:12px}
+.fit-desk-row>div{flex:1 1 200px}
+.fit-desk small{color:#745d50;display:block;line-height:1.6;font-size:12px;font-weight:400}
+.fit-desk-scroll{overflow:auto;max-height:340px;margin:12px 0}
+.fit-desk-scroll table{border-collapse:collapse;width:100%;min-width:530px;font-size:12px}
+.fit-desk-scroll :is(td,th){text-align:left;padding:9px;border-bottom:1px solid #efe6dc}
+.fit-desk-scroll th{position:sticky;top:0;background:#f7ede1;color:#742e33}
+.fit-desk-report{margin-top:18px}
+.fit-desk details{margin:12px 0}

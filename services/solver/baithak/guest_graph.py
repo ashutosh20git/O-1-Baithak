@@ -1,0 +1,237 @@
+"""One guest-list graph per upload. Edges use zero-based guest indices on disk.
+
+The document owns an ordered array of guest nodes. Its stable order gives each
+guest a distinct chat reference even when two names and families are identical.
+"""
+import re
+import unicodedata
+
+MAX_CONTEXT = 80
+MAX_SOURCES = 8
+
+
+def _normalize(text):
+    # Keep Devanagari vowel signs and row references intact.
+    text = unicodedata.normalize('NFKC', text).casefold()
+    return re.sub(r'[^\w@\u0900-\u097f]+', ' ', text).strip()
+
+
+def build_graph(guests):
+    """Store only the fields needed for seating, without arbitrary file metadata."""
+    nodes, families, family_ids = [], [], {}
+    rsvp = {'confirmed': [], 'pending': [], 'declined': []}
+    needs = {'wheelchair': [], 'warmRequired': []}
+    for i, guest in enumerate(guests):
+        label = guest.get('family', '').strip()
+        family = None
+        if label:
+            key = _normalize(label)
+            if key not in family_ids:
+                family_ids[key] = len(families)
+                families.append({'name': label, 'members': []})
+            family = family_ids[key]
+            families[family]['members'].append(i)
+        status = guest.get('rsvp', 'pending')
+        rsvp[status].append(i)
+        for need, members in needs.items():
+            if guest.get(need):
+                members.append(i)
+        node = {'name': guest['name'], 'family': family, 'rsvp': status,
+                'sourceRow': guest.get('sourceRow', i + 1)}
+        if guest.get('sourcePage'):
+            node['sourcePage'] = guest['sourcePage']
+        nodes.append(node)
+    return {'version': 1, 'guests': nodes, 'families': families,
+            'rsvp': rsvp, 'needs': needs}
+
+
+def _guest(graph, i):
+    node = graph['guests'][i]
+    family = node['family']
+    return {**node, 'ref': f'@{i+1}',
+            'family': graph['families'][family]['name'] if family is not None else ''}
+
+
+def _mentions(graph, query):
+    """Prefer an exact phrase over a first name or family inside it."""
+    words = query.split()
+    vocabulary = set(words)
+    candidates = {}
+    lengths = set()
+
+    def match(label, kind, index):
+        parts = tuple(_normalize(label).split())
+        if not parts or parts[0] not in vocabulary or len(parts) > len(words):
+            return
+        lengths.add(len(parts))
+        candidates.setdefault(parts, []).append((kind, index))
+
+    for i, node in enumerate(graph['guests']):
+        match(node['name'], 'guest', i)
+        parts = node['name'].split()
+        if len(parts) > 1 and parts[0].casefold() not in ('guest', 'person'):
+            match(parts[0], 'guest', i)
+    for i, family in enumerate(graph['families']):
+        match(family['name'], 'family', i)
+        match(family['name'] + 's', 'family', i)
+
+    people, families = set(), set()
+    start = 0
+    lengths = sorted(lengths, reverse=True)
+    while start < len(words):
+        for length in lengths:
+            if start + length > len(words):
+                continue
+            phrase = tuple(words[start:start+length])
+            if phrase in candidates:
+                # Keep all matches for the phrase so duplicates remain ambiguous.
+                for kind, index in candidates[phrase]:
+                    (people if kind == 'guest' else families).add(index)
+                candidates[phrase] = []
+                start += length
+                break
+        else:
+            start += 1
+    for number in re.findall(r'@(\d{1,5})\b', query):
+        if 1 <= int(number) <= len(graph['guests']):
+            people.add(int(number) - 1)
+    return people, families
+
+
+def _filters(graph, query):
+    groups = []
+    statuses = []
+    query = re.sub(r'\bnot (?:attending|coming)\b', 'declined', query)
+    query = re.sub(r'\bnot confirmed\b', 'pending', query)
+    for pattern, category in [(r'confirmed|attending|coming|accepted', 'confirmed'),
+                              (r'declined|declines|regrets', 'declined'),
+                              (r'pending|awaiting|unconfirmed', 'pending')]:
+        if re.search(rf'\b({pattern})\b', query):
+            statuses.extend(graph['rsvp'][category])
+            groups = [statuses]
+    needs = graph['needs']
+    if re.search(r'\b(wheelchairs?|accessibility|accessible)\b', query):
+        groups.append(needs['wheelchair'])
+    if re.search(r'\b(warm|warmth|heaters?|heating)\b', query):
+        groups.append(needs['warmRequired'])
+    if re.search(r'\b(special needs|accommodations|seating needs)\b', query):
+        groups.append(needs['wheelchair'] + needs['warmRequired'])
+    return groups
+
+
+def _selection(graph, query, history, *, question):
+    people, families = _mentions(graph, query)
+    ids = set()
+    if not people and not families and re.search(r'\b(them|their|they|those|him|her|he|she|these)\b', query):
+        for turn in reversed(history):
+            if turn.get('role') == 'user':
+                previous = _normalize(turn['text'])
+                ids, _, _ = _selection(graph, previous, [], question=True)
+                if len(ids) == 1:
+                    people.update(ids)
+                break
+    if re.search(r'\b(family|household|relatives)\b', query):
+        for i in people:
+            family = graph['guests'][i]['family']
+            if family is not None:
+                families.add(family)
+    ids.update(people)
+    for family in families:
+        ids.update(graph['families'][family]['members'])
+
+    groups = _filters(graph, query)
+    # "Seat Priya near a heater" describes a new preference. Do not discard
+    # Priya because the source did not already flag her as requiring warmth.
+    filter_request = question or (re.search(r'\b(guests?|people|users|everyone|those|anyone)\b', query)
+                                  and re.search(r'\b(seat|move|place|separate|together|apart)\b', query))
+    if groups and filter_request and (not ids or (question and (families or not people))):
+        ids = set.intersection(ids or set(groups[0]), *groups)
+    return ids, people, families
+
+
+def retrieve(graph, text, history):
+    """Find the requested guests and their named groups for the seating model."""
+    ids, _, _ = _selection(graph, _normalize(text), history, question=False)
+    if len(ids) > MAX_CONTEXT:
+        raise ValueError('That group is too large for one instruction. Please name a smaller group or use guest references.')
+    return [_guest(graph, i) for i in sorted(ids)]
+
+
+def _reply(graph, message, ids):
+    sources = []
+    matches = sorted(ids)
+    for i in matches[:MAX_SOURCES]:
+        node = graph['guests'][i]
+        source = {'ref': f'@{i+1}', 'row': node['sourceRow']}
+        if 'sourcePage' in node:
+            source['page'] = node['sourcePage']
+        sources.append(source)
+    return {'status': 'answer', 'message': message, 'sources': sources, 'graphMatches': matches}
+
+
+def _summary(graph, query):
+    if 'families' in query:
+        families = graph['families']
+        names = ', '.join(f['name'] for f in families[:MAX_SOURCES])
+        message = f'I found {len(families)} named families.'
+        if names:
+            message += f' {"The first few are " if len(families) > MAX_SOURCES else ""}{names}.'
+        return _reply(graph, message, [i for f in families for i in f['members']])
+    n = len(graph['guests'])
+    counts = ', '.join(f'{len(members)} {label}' for label, members in graph['rsvp'].items())
+    needs = graph['needs']
+    message = (f'I found {n} {"guest" if n == 1 else "guests"}. {counts}. '
+               f'Wheelchair spaces requested for {len(needs["wheelchair"])}, warmth for {len(needs["warmRequired"])}.')
+    return _reply(graph, message, range(n))
+
+
+def answer(graph, text, history):
+    """Answer read-only roster questions locally. Leave seating edits to the planner."""
+    query = _normalize(text)
+    if re.search(r'\b(tables?|chairs?|together|apart|move|separate|arrange|add|remove|include|exclude)\b', query):
+        return None
+    if not re.match(r'^(?:(?:please|can you|could you) )?(?:who|what|which|how many|is|are|has|did|does|do|list|show|tell|find|summari[sz]e|summary|count|give|check)\b', query):
+        return None
+    ids, people, families = _selection(graph, query, history, question=True)
+    filtered = bool(_filters(graph, query))
+    if not ids and not filtered and not re.search(r'\b(guests?|people|list|roster|pdf|rsvps?|families|family|household)\b|@\d+', query):
+        return None
+    if not people and not families and (re.match(r'^(?:is|does|did|has) (?!anyone\b|there\b)', query)
+                                       or re.search(r'\b(family|household)\b|@\d+', query)):
+        return _reply(graph, 'I couldn’t match that name or family. Try the full name or a guest reference like @3.', [])
+    if not ids and not filtered and not families:
+        if re.search(r'\b(list|show|who)\b.*\b(names|guests)\b', query):
+            ids = range(len(graph['guests']))
+        else:
+            return _summary(graph, query)
+    if not ids:
+        return _reply(graph, 'No guests match those details in the uploaded list.', [])
+    if len(people) == 1 and not families:
+        i = next(iter(people))
+        guest = _guest(graph, i)
+        message = f'{guest["name"]} ({guest["ref"]}) is {guest["rsvp"]}.'
+        if re.search(r'\b(family|household|relatives)\b', query):
+            message += ' No family is listed for this guest.'
+        needs = []
+        if i in graph['needs']['wheelchair']:
+            needs.append('a wheelchair space')
+        if i in graph['needs']['warmRequired']:
+            needs.append('warmth')
+        if guest['family']:
+            message += f' They’re in the {guest["family"]} family.'
+        if needs:
+            message += ' The list requests ' + ' and '.join(needs) + '.'
+        elif re.search(r'\b(needs?|wheelchairs?|warmth|heaters?)\b', query):
+            message += ' No seating needs are marked for this guest.'
+        return _reply(graph, message, ids)
+
+    rows = [_guest(graph, i) for i in sorted(ids)[:MAX_SOURCES]]
+    names = ', '.join(f'{g["name"]} ({g["ref"]})' for g in rows)
+    if len(people) > 1 and not families:
+        message = f'I found several matches. Which guest did you mean? {names}.'
+    else:
+        suffix = f' and {len(ids) - len(rows)} more' if len(ids) > len(rows) else ''
+        family = graph['families'][next(iter(families))]['name'] if len(families) == 1 else None
+        group = f' in the {family} family' if family else ''
+        message = f'I found {len(ids)} {"guest" if len(ids) == 1 else "guests"}{group}. {names}{suffix}.'
+    return _reply(graph, message, ids)

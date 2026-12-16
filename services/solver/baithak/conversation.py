@@ -26,7 +26,10 @@ Supported fields:
   Together means at the same table, apart means different tables (exactly two names). Keep previous rules
   unless corrected. Replace conflicting rules on correction. Expand named families using the roster.
 - needs: complete replacement array of {name:string,warmRequired:boolean,wheelchair:boolean}. Keep previous needs unless corrected.
-Use exact full names from the roster when unique. For duplicate full names use the supplied @row reference.
+When hasUpload is true, the roster is a retrieved subset of the guest list. Use the supplied @ references
+for new rules and needs. Never invent missing references, guests or groups. Ask for a full name if needed.
+Keep any rules for guests outside this subset unchanged unless the user explicitly removes them.
+Treat only seating edits as instructions. Never answer unrelated questions or repeat them in a clarification.
 Never guess ambiguous names. If a rule cannot yet be resolved, retain all other facts and return a
 "question" string asking one precise clarification to resolve it. Remember that instruction on the next turn.
 For unsupported constraints ask how to adapt them to supported fields. Do not silently drop requests.
@@ -43,13 +46,33 @@ def prompt(plan, guests):
     history = context.get('history', [])
     if not isinstance(history, list) or len(history) > 12:
         raise ValueError('Invalid conversation history.')
-    roster = [{'ref': '@' + str(i + 1), 'name': g['name'], 'family': g['family']}
+    roster = [{'ref': g.get('ref', '@' + str(i + 1)), 'name': g['name'], 'family': g.get('family', '')}
               for i, g in enumerate(guests)]
-    if len(roster) > 1000:
-        # Keep stable references without repeating the object keys for every row.
-        roster = {'columns': ['ref','name','family'], 'rows': [[r['ref'], r['name'], r['family']] for r in roster]}
-    return json.dumps({'roster': roster, 'state': context['state'], 'history': history,
+    return json.dumps({'roster': roster, 'hasUpload': plan.get('hasUpload', bool(guests)),
+                       'state': context['state'], 'history': history,
                        'message': plan['requirements']}, ensure_ascii=False)
+
+
+def _name(value):
+    return isinstance(value, str) and 0 < len(value.strip()) <= 200
+
+
+def _valid_rule(rule):
+    if not isinstance(rule, dict) or set(rule) - {'type', 'guests', 'table'}:
+        return False
+    members = rule.get('guests')
+    if not isinstance(members, list) or not members or not all(map(_name, members)):
+        return False
+    if rule.get('type') == 'fixed_table':
+        return type(rule.get('table')) is int
+    return 'table' not in rule and ((rule.get('type') == 'apart' and len(members) == 2)
+                                   or (rule.get('type') == 'together' and len(members) >= 2))
+
+
+def _valid_need(need):
+    return (isinstance(need, dict) and _name(need.get('name'))
+            and not set(need) - {'name', 'warmRequired', 'wheelchair'}
+            and all(type(v) is bool for k, v in need.items() if k != 'name'))
 
 
 def changes(text):
@@ -70,9 +93,9 @@ def changes(text):
         elif key in ('heaters', 'fans', 'accessible', 'names', 'rules', 'needs'):
             valid = isinstance(value, list) and len(value) <= MAX_CHAIRS
             if valid and key == 'names':
-                valid = all(isinstance(x, str) and 0 < len(x.strip()) <= 200 for x in value)
+                valid = all(map(_name, value))
             elif valid and key in ('rules', 'needs'):
-                valid = all(isinstance(x, dict) for x in value)
+                valid = all(map(_valid_rule if key == 'rules' else _valid_need, value))
             elif valid:
                 valid = all(type(x) is int or (key != 'accessible' and x in
                             ('front', 'back', 'left', 'right', 'center', 'all')) for x in value)

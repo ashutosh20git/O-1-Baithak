@@ -1,21 +1,24 @@
 'use client';
 
 import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_MIB, MAX_GUESTS } from '@baithak/config/limits';
-import Link from 'next/link';
-import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
-import { AccountButton, apiFetch, drafts } from './Session';
+import { rosterFor, chatLayout, sceneFor, localIntent, arrivalPatch } from './chat-plan.mjs';
+import { solverInput, uid } from './operations.mjs';
+import { readCommand } from './commands.mjs';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { apiFetch } from './Session';
 import VoiceInput from './VoiceInput';
 import { joinSpeech } from './speech.mjs';
-import { assignPlaces, buildSeating, mergeFacts } from './seating-chat.mjs';
+import { mergeFacts } from './seating-chat.mjs';
+import { addAnswer, askMap, attachList, chatRequest } from './chat-context.mjs';
+import MapMessage, { MapWindow } from './MapMessage';
+import GuestGraph from './GuestGraph';
 
-const Venue = dynamic(() => import('./Venue'), { ssr: false, loading: () => <div className="drawing" role="status">Drawing your tables…</div> });
-const DRAFT = 'baithak-conversation-v1';
+const MAX_MESSAGE = 2000;
+const listQuestions = ['Summarize my guest list', 'Who is pending?', 'Who needs a wheelchair?'];
 const UPLOAD = process.env.NEXT_PUBLIC_INGESTION_URL || 'http://localhost:4000/api/documents';
 const API = process.env.NEXT_PUBLIC_SOLVER_URL || 'http://localhost:5000';
-const empty = { turns: [], voiceLanguage: 'en-IN', facts: {} };
 
-async function post(path, body, signal) {
+export async function post(path, body, signal) {
   const response = await apiFetch(API + '/api/' + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal
   });
@@ -55,43 +58,57 @@ async function storeFile(file, signal) {
 }
 
 async function understand(draft, text, config, signal) {
-  let result = await post('interpret', {
-    requirements: text, interpretationProvider: config.provider,
-    guests: (draft.document?.guests || []).map(({ name, family }, i) => ({ id: String(i+1), name, family })),
-    tables: [],
-    conversation: { state: draft.facts, history: draft.turns.slice(-12).map(({ role, text }) => ({ role, text })) }
-  }, signal);
+  let result = await post('interpret', chatRequest(draft, text, config.provider), signal);
   const deadline = Date.now() + 150000;
   while (result.job) {
     if (Date.now() > deadline) throw new Error('The model took too long. Your message is ready to retry.');
     await new Promise(resolve => setTimeout(resolve, 2000));
     result = await post('interpret', { action: 'poll', job: result.job }, signal);
   }
-  if (result.status !== 'conversation') throw new Error('The conversation service is unavailable. Please try again later.');
-  return result.changes;
+  if (!['conversation','answer','out_of_scope'].includes(result.status))
+    throw new Error('The conversation service is unavailable. Please try again later.');
+  return result;
 }
 
-export default function RequirementsFlow() {
+function Sources({ sources, document, onExplore }) {
+  if (!sources?.length || !document) return null;
+  return <div className="source-actions"><details className="chat-sources">
+    <summary>{document.fileName} · {sources.length} {sources.length === 1 ? 'reference' : 'references'}</summary>
+    <ul>{sources.map(({ ref, row, page }, i) => <li key={i}>
+      {ref} · {document.guests[Number(ref.slice(1)) - 1]?.name}
+      {page && ` · Page ${page}`}{row && ` · Row ${row}`}
+    </li>)}</ul>
+  </details>{document.graphKey && <button className="graph-link" onClick={onExplore} aria-haspopup="dialog">Show in graph ↗</button>}</div>;
+}
+
+function fetchGraph(graphKey, signal) {
+  return post('interpret', { action: 'graph', graphKey }, signal);
+}
+
+export default function RequirementsFlow({plan, onChat, navigate, command, requestSocial, preview, isCurrent}) {
   const dialog = useRef(null);
   const input = useRef(null);
   const end = useRef(null);
   const request = useRef(null);
-  const [draft, setDraft] = useState(empty);
+  const draft=plan.chat;
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [config, setConfig] = useState(null);
   const [view, setView] = useState(false);
+  const [explore, setExplore] = useState(null);
   const [pending, setPending] = useState('');
   const last = draft.turns.at(-1);
+  const awaitingOrganizer=plan.organizerQuestion && plan.pendingQuestion;
   const canSendList = draft.document && !draft.listSent;
   const locked = !!busy || listening;
+  const canChat = config && !config.error;
+  const latestMap = draft.scene ? draft.turns.findLastIndex(t => t.map) : -1;
 
   async function configure(signal) {
     try {
       const route = await post('interpret', { action: 'config' }, signal);
-      if (!route.models?.length) throw new Error('Configure a seating model to interpret instructions.');
       setConfig(route);
     } catch (err) { if (!signal?.aborted) setConfig({ error: err.message }); }
   }
@@ -99,12 +116,8 @@ export default function RequirementsFlow() {
   useEffect(() => {
     const init = new AbortController();
     configure(init.signal);
-    try {
-      const saved = JSON.parse(drafts.getItem(DRAFT));
-      if (saved) { setDraft(saved); setView(!!saved.scene); }
-      if (!saved?.document && !saved?.turns.length) dialog.current.showModal();
-      else input.current.focus();
-    } catch { setError('Enable session storage to keep your plan in this tab.'); }
+    if (!draft.document && !draft.turns.length && !plan.guests.length) dialog.current.showModal();
+    else input.current.focus();
     return () => { init.abort(); request.current?.abort(); };
   }, []);
 
@@ -119,29 +132,23 @@ export default function RequirementsFlow() {
     if (listening) field.scrollTop = field.scrollHeight;
   }, [text, listening, view]);
 
-  function save(next) {
-    setDraft(next);
-    try {
-      drafts.setItem(DRAFT, JSON.stringify(next));
-      setError('');
-    } catch {
-      setError('This tab is low on storage. Your latest changes may be lost on refresh.');
-    }
+  function save(next, patch, proposal) {
+    if (!isCurrent()) throw new Error('The event changed. Send the request again.');
+    onChat(next, patch, proposal);
+    setError('');
   }
 
-  function changeDocument(document) {
-    const facts = { ...draft.facts };
-    // References to file rows belong only to the list they came from.
-    if (draft.document) {
-      delete facts.rules;
-      delete facts.needs;
-    }
-    delete facts.includePending;
-    const turns = draft.turns.slice();
-    if (turns.length) turns.push({ role: 'assistant', text: document
-      ? `I found ${document.guests.length} names. Send the list to update your plan.`
-      : 'Guest list and associated guest rules removed. Your table layout is unchanged.' });
-    save({ ...draft, document, turns, facts, scene: null, listSent: false });
+  function changeDocument(document, importIssues=[]) {
+    const prior=new Set(draft.document?.guests.map(g=>g.id));
+    const removed=plan.guests.filter(g=>prior.has(g.id));
+    if(removed.some(g=>g.pin))throw new Error('Unpin imported guests before removing this list.');
+    if(removed.length&&!confirm('Remove the imported guests, their edits, linked rules and chat from this draft?'))return;
+    const guests=[...plan.guests.filter(g=>!prior.has(g.id)),...structuredClone(document?.guests||[])];
+    const assignments=Object.fromEntries(Object.entries(plan.assignments).filter(([id])=>!prior.has(id)));
+    const groups=[...new Set([...plan.groups,...guests.map(g=>g.family).filter(Boolean)])];
+    save(attachList(draft, document),{guests,groups,assignments,importIssues,pendingQuestion:'',requirementsResolved:true,
+      rules:plan.rules.filter(r=>!r.guests?.some(id=>prior.has(id))),
+      neighborPreferences:plan.neighborPreferences.filter(x=>!prior.has(x.guestId)&&!prior.has(x.neighborGuestId))});
     setView(false);
   }
 
@@ -152,23 +159,22 @@ export default function RequirementsFlow() {
     setBusy('Uploading…');
     try {
       const result = await storeFile(file, controller.signal);
-      setBusy('Reading guest names…');
-      const { guests, unresolved, warnings } = await post('import', { key: result.key }, controller.signal);
-      if (unresolved.length || !guests.length || guests.length > MAX_GUESTS) {
-        const first = unresolved[0];
-        throw new Error(first ? `Please fix row ${first.row} (${first.reason}) and upload again. ${unresolved.length} rows need attention.`
-          : guests.length ? `Please upload at most ${MAX_GUESTS.toLocaleString('en-US')} guests.` : 'No names found. Try a file with a Name column.');
-      }
-      changeDocument({ fileName: result.fileName, guests: guests.map(({ name, family, rsvp, warmRequired, wheelchair }) =>
-        ({ name, family, rsvp, warmRequired, wheelchair })), warnings });
+      setBusy('Linking guests, families and seating needs…');
+      const { guests, unresolved, warnings, graphKey } = await post('import', { key: result.key }, controller.signal);
+      if (!guests.length || guests.length + plan.guests.length > MAX_GUESTS)
+        throw new Error(guests.length ? 'The combined list exceeds the guest limit.' : 'No names found. Check the Name column.');
+      const issues=unresolved.map(x=>'Row '+x.row+' · '+x.reason);
+      if(issues.length&&!confirm('Keep '+guests.length+' valid rows and review '+issues.length+' unresolved rows?'))return;
+      changeDocument({fileName:result.fileName,graphKey,guests:guests.map(g=>({...g,id:uid()})),warnings:warnings||[]},issues);
       dialog.current.close();
     } catch (err) { if (!controller.signal.aborted) setError(err.message); }
     finally { setBusy(''); }
   }
 
-  async function send(message, patch) {
+  async function send(message, patch, suggested = false) {
     if (locked || (!message && !canSendList)) return;
-    if (message && !patch && (!config || config.error)) return;
+    if (message.length > MAX_MESSAGE) return setError('Please send up to 2,000 characters at a time.');
+
     const controller = request.current = new AbortController();
     const { signal } = controller;
     const line = message || 'Use the attached guest list.';
@@ -176,36 +182,85 @@ export default function RequirementsFlow() {
     setPending(line);
     setError('');
     setView(false);
-    setBusy('Reading your instructions…');
+    setBusy(draft.document ? 'Checking the guest list…' : 'Reading your instructions…');
+    const timeout=setTimeout(()=>controller.abort('timeout'),160000);
     try {
-      let changes = patch;
-      if (!changes && message) {
-        changes = await understand(draft, message, config, signal);
+      if(awaitingOrganizer){
+        if(!message)throw new Error('Answer the open question first.');
+        const answer=message.trim();
+        turns.at(-1).local=true;
+        turns.push({role:'assistant',local:true,text:'Response recorded. The seating is unchanged.'});
+        save({...draft,turns},{organizerQuestion:false,pendingQuestion:'',requirementsResolved:true,
+          organizerDecisions:[...(plan.organizerDecisions||[]),{question:plan.pendingQuestion,answer}]});
+        setText('');
+        return;
       }
-      const facts = mergeFacts(draft.facts, changes || {});
-      const instructions = turns.filter(t => t.role === 'user').map(t => t.text).join(' ');
-      const layout = changes?.question ? { question: changes.question } :
-        buildSeating(facts, draft.document?.guests, instructions);
-      let scene = null;
-      if (layout.plan) {
-        setBusy('Checking the seating and arranging tables…');
-        const result = layout.plan.guests.length ? await post('solve', layout.plan, signal) : { assignments: {} };
-        if (result.assignments) scene = assignPlaces(layout, result.assignments);
-        else layout.question = (result.messages || []).join(' ') + ' Which requirement should I change?';
+      const working=preview?.next||plan;
+      let local;
+      const choices=last?.choices?.filter(c=>c.ref)||[];
+      const matching=choices.filter(c=>[c.ref,c.label,...c.label.split(' · ')].some(s=>s.toLowerCase()===message.toLowerCase()));
+      const picked=matching.length===1&&matching[0];
+      const clarified=picked?.instruction || message;
+      try { local = !patch && message && localIntent(working,clarified); }
+      catch(e) {
+        turns.push({role:'assistant',text:e.message,choices:e.choices});
+        save({...draft,turns},{pendingQuestion:e.message,requirementsResolved:false,requirements:line});
+        setText('');
+        return;
       }
+      if(local?.command || local?.print || local?.isolation){
+        const value=local.print?'The print studio is ready. Check the revision and select Print.':
+          local.isolation?await requestSocial(working):
+          readCommand(working,local.command,local.args||{})??await command(local.command,local.args||{});
+        if(isCurrent()&&value!==false)save(addAnswer(draft,message,{message:typeof value==='string'?value:value?.topic||'Done.'}));
+        if(local.print)navigate('Print');
+        setText('');
+        return;
+      }
+      if(plan.pendingQuestion && (local?.arrangeOnly || choices.length&&!picked)){
+        throw new Error('Resolve the pending instruction first. '+plan.pendingQuestion);
+      }
+      const source=draft.document?draft:{...draft,document:{guests:rosterFor(plan)}};
+      const result = patch || !message || local ? { status:'conversation',changes:patch||{} } :
+        askMap(draft.scene || sceneFor(plan), message) || await understand(source, message, config||{}, signal);
       if (signal.aborted) return;
-      const reply = scene ? `I’ve arranged ${scene.count} places across ${scene.tables.length} tables. Select a table to inspect it, or tell me what to change.` : layout.question;
-      turns.push({ role: 'assistant', text: reply, choices: layout.choices });
-      save({ ...draft, turns, facts, scene, listSent: !!draft.document });
+      if (result.status !== 'conversation') {
+        save(addAnswer(draft, message, result));
+        if (!suggested) setText('');
+        return;
+      }
+      const { changes, sources, graphMatches } = result;
+      const facts = mergeFacts(draft.facts, changes || {});
+      const instructions = turns.filter(t => t.role === 'user' && !t.local).map(t => t.text).join(' ');
+      const layout = local ? {plan:{...local.candidate,requirementsResolved:true,pendingQuestion:''}} : changes?.question ? { question: changes.question } :
+        chatLayout(working,facts,changes||{},instructions,line);
+      let scene=null, proposal;
+      if (layout.plan) {
+        if(plan.importIssues?.length)throw new Error('Review the unresolved rows below before arranging seats.');
+        setBusy('Checking the seating and arranging tables…');
+        const response=await post('solve',solverInput(layout.plan),AbortSignal.any([signal,AbortSignal.timeout(45000)]));
+        if(response.assignments){
+          scene=sceneFor({...layout.plan,assignments:response.assignments},layout.columns,layout.summary);
+          if(!layout.pending?.length)proposal={candidate:layout.plan,result:response,label:line};
+        }else layout.question=response.status+' · '+(response.messages||[]).join(' ')+' Which requirement should I change?';
+      }
+      if(signal.aborted)return;
+      const reply=(local?.confirmedIds?'Recorded '+local.confirmedIds.length+' confirmations in the draft. ':'')+(proposal?'Your map is ready. Review the proposal before approving the seating.':
+        scene?'Preview includes pending replies. Confirm the RSVPs in Guests or choose Confirmed only to approve.':layout.question);
+      turns.push({role:'assistant',text:reply,choices:layout.choices||(scene&&!proposal?[{label:'Confirmed only',patch:{includePending:false}}]:undefined),map:!!scene,sources,graphMatches});
+      save({...draft,turns,facts,scene,listSent:!!draft.document},
+        {...arrivalPatch(plan,local?.confirmedIds),pendingQuestion:proposal?'':reply,requirementsResolved:!!proposal,requirements:instructions},proposal);
       setView(!!scene);
-      if (!patch) setText('');
+      if (!patch && !suggested) setText('');
     } catch (err) {
-      if (!signal.aborted) {
-        if (message) setText(message);
+      if (signal.reason==='timeout'||err.name==='TimeoutError') {
+        setError('Request timed out. Nothing was approved. Retry your instruction.');
+      } else if (!signal.aborted) {
+        if (message && !patch && !suggested) setText(message);
         setError(err instanceof TypeError ? 'Cannot reach the planning service. Please retry.' : err.message);
         if (!patch) configure();
       }
-    } finally { setBusy(''); setPending(''); }
+    } finally { clearTimeout(timeout); setBusy(''); setPending(''); }
   }
 
   function submit(event) {
@@ -213,21 +268,24 @@ export default function RequirementsFlow() {
     send(text.trim());
   }
   const provider = config?.provider === 'gemini' ? 'Google Gemini' : 'Amazon Bedrock';
-  return <main className={'chat-page' + (view ? ' showing-venue' : '')}>
-    <header className="chat-head">
-      <Link href="/" className="wordmark">बैठक · BAITHAK</Link>
-      {draft.scene && <button className="account-action" disabled={locked} onClick={() => setView(!view)}>{view ? 'Chat' : '3D plan'}</button>}
-      <AccountButton />
-    </header>
+  return <main className="chat-page">
+    <div className="chat-tools">
+      {draft.scene && <button className="planner-secondary" disabled={locked} onClick={() => setView(true)}>3D map</button>}
+      {preview && <button className="planner-primary" onClick={()=>navigate('Review')}>Review proposal →</button>}
+      {!!plan.importIssues?.length && <details><summary>{plan.importIssues.length} unresolved rows</summary>
+        {plan.importIssues.map((s,i)=><p key={i}>{s}</p>)}
+        <button onClick={()=>save(draft,{importIssues:[]})}>Acknowledge skipped rows</button></details>}
+      {busy&&<button className="planner-secondary" onClick={()=>request.current?.abort()}>Cancel request</button>}
+    </div>
     <dialog ref={dialog} className="upload-dialog" aria-labelledby="upload-title"
       onCancel={e => { if (busy) e.preventDefault(); }}
       onClose={() => { setError(''); input.current.focus(); }}>
       <button type="button" className="dismiss" aria-label="Close" disabled={!!busy} onClick={() => dialog.current.close()}>×</button>
       <span className="motif" aria-hidden="true">✳</span>
       <h2 id="upload-title">Have a guest list?</h2>
-      <p>Upload it now or just tell me how many seats you need.</p>
+      <p>Ask about RSVPs, families and seating needs, or plan a layout with just a headcount.</p>
       <label className="file-zone">
-        <strong>{busy || 'Choose a guest list'}</strong>
+        <strong role="status">{busy || 'Choose a guest list'}</strong>
         <small>PDF, DOCX, XLSX, XLSM, CSV, TSV, JSON or text · Up to {MAX_DOCUMENT_MIB} MiB and {MAX_GUESTS.toLocaleString('en-US')} guests</small>
         <input type="file" disabled={!!busy} accept=".pdf,.docx,.xlsx,.xlsm,.csv,.tsv,.json,.txt"
           onChange={e => { upload(e.target.files?.[0]); e.target.value = ''; }} />
@@ -235,29 +293,62 @@ export default function RequirementsFlow() {
       {error && <p role="alert">{error}</p>}
       <button className="text-button" disabled={!!busy} onClick={() => dialog.current.close()}>Continue without a list →</button>
     </dialog>
-    {view && draft.scene && <Venue scene={draft.scene} />}
+    {view && draft.scene && <MapWindow scene={draft.scene} onClose={() => setView(false)} />}
+    {explore && <GuestGraph document={draft.document} fetchGraph={fetchGraph} evidence={explore}
+      onClose={() => setExplore(null)} />}
     <section className="chat-space" aria-label="Seating chat">
-      <div className="conversation" hidden={view} role="log">
+      <div className="conversation" role="log">
         {!draft.turns.length && !pending && <div className="welcome">
           <span className="motif" aria-hidden="true">✳</span>
-          <h1>Tell us what matters</h1>
-          <p>Describe your guests, tables and seating needs. I’ll ask about any missing details and build your 3D plan here.</p>
+          <h1>{plan.guests.length?'Plan the seating':'Who’s coming?'}</h1>
+          <p>{plan.guests.length?'Try “Seat all guests”, “Show isolated guests” or “Why was Neha assigned to Table 8?”':'Tell me how many people you’re seating or attach a guest list. I’ll ask for missing details and build your map.'}</p>
+          <div className="answers">
+            <button disabled={locked} onClick={() => dialog.current.showModal()}>Attach a guest list</button>
+            <button disabled={locked} onClick={() => send('Start with a headcount', {})}>Start with a headcount</button>
+          </div>
         </div>}
-        {draft.turns.map(({ role, text }, i) => <p key={i} className={role === 'user' ? 'bubble' : 'reply'}>{text}</p>)}
+        {draft.turns.map(({ role, text, sources, graphMatches }, i) => <Fragment key={i}>
+          {role === 'user' ? <p className="bubble"><span className="sr-only">You. </span>{text}</p> :
+            <div className="reply">
+              <span className="bot-name"><span aria-hidden="true">✳</span> Baithak</span>
+              <p>{text}</p>
+              <Sources sources={sources} document={draft.document} onExplore={() => setExplore({
+                query: draft.turns[i-1]?.text, matches: graphMatches || sources.map(s => Number(s.ref.slice(1))-1)
+              })} />
+              {i === latestMap && <MapMessage scene={draft.scene} disabled={locked} onOpen={() => setView(true)} />}
+            </div>}
+        </Fragment>)}
         {pending && <p className="bubble">{pending}</p>}
         {busy && pending && <p role="status" className="reply thinking">{busy}</p>}
-        {!busy && last?.choices && <div className="answers">{last.choices.map(({label,patch}) =>
-          <button key={label} disabled={listening} onClick={() => send(label,patch)}>{label}</button>)}</div>}
+        {!busy && <div className="answers">
+          {awaitingOrganizer&&['Yes','No','Skip'].map(label=><button key={label} disabled={locked} onClick={()=>send(label)}>{label}</button>)}
+          {!awaitingOrganizer&&last?.choices?.map(({label,patch,ref}) =>
+            <button key={label} disabled={listening} onClick={() => send(ref||label,patch)}>{label}</button>)}
+          {canSendList && <button className="start-seating" disabled={locked} onClick={() => send('', {}, true)}>Plan seating →</button>}
+          {canSendList && draft.document.graphKey && listQuestions.map(q =>
+            <button key={q} disabled={locked || !canChat} onClick={() => send(q, null, true)}>{q}</button>)}
+          {last?.map && <button disabled={locked || !canChat} onClick={() => send('Who is at table 1?', null, true)}>Who is at table 1?</button>}
+        </div>}
         <div ref={end}/>
       </div>
-      {config?.error ? <button className="text-button" onClick={() => configure()}>Model unavailable · Reconnect</button>
-        : config && <small className="sharing">Sending a message shares this conversation{draft.document ? ', guest names and families' : ''} with {provider}.</small>}
+      {config?.error ? <button className="text-button" onClick={() => configure()}>Chat unavailable · Reconnect</button>
+        : config && <small className="sharing">{config.models?.length
+          ? `Complex requests may share recent messages, seating details and relevant guest names with ${provider}.`
+          : 'Basic seating instructions and guest list questions are available.'}</small>}
       {error && !dialog.current?.open && <p className="flow-error" role="alert">{error}</p>}
       <form className="composer" onSubmit={submit}>
-        {draft.document && <div className="attachment"><span title={draft.document.warnings.join(' ')}>{draft.document.fileName} · {draft.document.guests.length} names</span>
-          <button type="button" aria-label="Remove guest list" disabled={locked} onClick={() => changeDocument(null)}>×</button>
+        {draft.document && <div className="graph-attachment"><div className="attachment"><span title={draft.document.warnings.join(' ')}>{draft.document.fileName} · {draft.document.guests.length} names</span>
+          <button type="button" aria-label="Remove guest list" title="Remove list, its chat and guest rules from this draft"
+            disabled={locked} onClick={() => {try {changeDocument(null);}catch(e){setError(e.message);}}}>×</button>
+        </div>
+          {draft.document.graphKey && <button type="button" className="graph-link graph-launch" disabled={locked}
+            aria-haspopup="dialog" onClick={() => setExplore({})}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="M7 10 15 6M7 14l8 4M18 8v8"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/>
+            </svg>View knowledge graph</button>}
         </div>}
-        <textarea rows="1" ref={input} aria-label="Seating requirements" placeholder={view ? 'Describe a change…' : 'Type your seating needs…'} value={text}
+        <textarea rows="1" ref={input} aria-label="Seating requirements" maxLength={MAX_MESSAGE}
+          placeholder={draft.scene ? 'Ask about a table or describe a change…' : draft.document ? 'Ask about your guests or plan seating…' : 'Try “120 guests, 8 per table”…'} value={text}
           readOnly={locked} onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e); }} />
         <div className="compose-actions">
@@ -265,7 +356,7 @@ export default function RequirementsFlow() {
             disabled={locked} onClick={() => dialog.current.showModal()}>+</button>}
           <VoiceInput language={draft.voiceLanguage} onLanguage={voiceLanguage => save({ ...draft, voiceLanguage })}
             onBusy={setListening} onText={words => setText(prev => joinSpeech(prev, words))} disabled={!!busy} />
-          <button className="round-control send" aria-label="Send requirements" disabled={locked || (!text.trim() && !canSendList) || (!!text.trim() && (!config || !!config.error))}>
+          <button className="round-control send" aria-label="Send requirements" disabled={locked || (!text.trim() && !canSendList)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V3m-8 8 8-8 8 8"/></svg>
           </button>
         </div>

@@ -21,6 +21,14 @@ export const drafts = {
   getItem: key => sessionStorage.getItem(key),
   setItem: (key, value) => sessionStorage.setItem(key, value)
 };
+export async function workspaceOwner() {
+  if (!issuer) return 'local';
+  const {tokens} = await client().fetchAuthSession();
+  if (!tokens) return 'local';
+  const id = tokens.accessToken.payload.sub;
+  if (!id) throw new Error('Cannot identify this workspace.');
+  return issuer + '/' + id;
+}
 
 function clearDrafts() {
   for (const key of ['baithak-conversation-v1', 'baithak-planner-v1', 'baithak-requirements-draft-v1']) {
@@ -35,8 +43,7 @@ export async function apiFetch(url, options = {}) {
     throw new Error('Unexpected API origin');
   const { tokens } = await client().fetchAuthSession();
   if (!tokens) {
-    window.location.reload();
-    throw new Error('Please sign in again.');
+    throw new Error('Sign in to use hosted tools. Manual planning is available locally.');
   }
   const headers = new Headers(options.headers);
   headers.set('Authorization', 'Bearer ' + tokens.accessToken.toString());
@@ -45,14 +52,14 @@ export async function apiFetch(url, options = {}) {
 
 export function AccountButton() {
   return <button className="account-action" onClick={async () => {
-    if (!window.confirm('End this session and clear this tab’s seating draft?')) return;
+    if (!window.confirm('End this session? Saved events stay in this browser. Delete private local copies from Events before leaving a shared device.')) return;
     clearDrafts();
     if (issuer) await client().signOut();
     window.location.replace('/');
   }}>{issuer ? 'Sign out' : 'End session'}</button>;
 }
 
-function Login({ onSuccess }) {
+function Login({ onSuccess, onLocal }) {
   const [email, setEmail] = useState('');
   const [step, setStep] = useState('login');
   const [busy, setBusy] = useState(false);
@@ -106,6 +113,7 @@ function Login({ onSuccess }) {
       {error && <p role="alert">{error}</p>}
       <button disabled={busy} className="wine-button">{busy ? 'Please wait…' : step === 'login' ? <>Sign in <span aria-hidden="true">→</span></> : step === 'forgot' ? 'Send reset code' : 'Continue →'}</button>
       <button type="button" className="text-button" disabled={busy} onClick={() => { setError(''); setStep(step === 'login' ? 'forgot' : 'login'); }}>{step === 'login' ? 'Forgot password?' : 'Back to sign in'}</button>
+      <button type="button" className="text-button" disabled={busy} onClick={onLocal}>Plan locally without signing in</button>
     </form>
   </main>;
 }
@@ -122,7 +130,8 @@ export default function Session({ children }) {
     return () => { active = false; };
   }, []);
   if (!issuer || path === '/' || state === 'ready') return <SignedIn.Provider value={state === 'ready'}>{children}</SignedIn.Provider>;
-  if (state === 'login') return <Login onSuccess={() => setState('ready')} />;
+  if (state === 'local') return <SignedIn.Provider value={false}>{children}</SignedIn.Provider>;
+  if (state === 'login') return <Login onSuccess={() => setState('ready')} onLocal={() => setState('local')} />;
   return <main className="mandap login-page">{state === 'error'
     ? <button className="wine-button" onClick={() => window.location.reload()}>Retry sign-in</button>
     : 'Checking sign-in…'}</main>;

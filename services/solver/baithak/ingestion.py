@@ -4,6 +4,7 @@ from itertools import islice
 from .limits import MAX_GUESTS, MAX_DOCUMENT_BYTES
 import io
 import json
+import math
 import re
 import uuid
 import zipfile
@@ -16,7 +17,14 @@ ALIASES = {
     'name': 'name', 'fullname': 'name', 'guestname': 'name', 'firstname': 'first', 'lastname': 'last',
     'family': 'family', 'familyname': 'family', 'group': 'family', 'party': 'family',
     'rsvp': 'rsvp', 'status': 'rsvp', 'attendance': 'attendance', 'meal': 'meal', 'mealchoice': 'meal',
-    'dietary': 'dietary', 'dietaryrequirements': 'dietary', 'wheelchair': 'wheelchair', 'warm': 'warmRequired', 'warmth': 'warmRequired'
+    'dietary': 'dietary', 'dietaryrequirements': 'dietary', 'dietaryinstructions': 'dietary',
+    'wheelchair': 'wheelchair', 'wheelchairrequired': 'wheelchair', 'warm': 'warmRequired',
+    'warmth': 'warmRequired', 'warmrequired': 'warmRequired', 'warmpreferred': 'warmPreferred',
+    'highchair': 'highchair', 'highchairrequired': 'highchair', 'role': 'role', 'weddingrole': 'role',
+    'type': 'type', 'guesttype': 'type', 'gender': 'gender', 'gendermarker': 'gender',
+    'interests': 'interests', 'interesttags': 'interests', 'favourites': 'favorites', 'favorites': 'favorites',
+    'notes': 'notes', 'plannernotes': 'notes', 'needs': 'needs', 'otherneeds': 'needs',
+    'priority': 'priority', 'attendancestatus': 'attendance', 'rsvpstatus': 'rsvp'
 }
 
 def clean(value): return str(value if value is not None else '').strip()
@@ -59,6 +67,52 @@ def xlsx_rows(data):
             if len(rows) > MAX_ROWS + 1: raise ValueError('The document exceeds the 5,000-row import limit.')
         return rows
 
+def pdf_rows(data):
+    """Keep the page and nonblank line even when a table repeats its headings."""
+    from pypdf import PdfReader
+    from pypdf.errors import PdfReadError
+    rows, locations = [], []
+    delimiter = None
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted:
+            raise ValueError('Please provide a PDF without password protection.')
+        if len(reader.pages) > 100:
+            raise ValueError('PDF exceeds the 100-page import limit.')
+        for page_no, page in enumerate(reader.pages, 1):
+            if '/Contents' not in page:
+                continue
+            body = page.extract_text(extraction_mode='layout') or ''
+            lines = (line.strip() for line in body.splitlines() if line.strip())
+            for line_no, line in enumerate(lines, 1):
+                if not rows:
+                    for sep in ('|', ',', ';', '\t', 'spaces'):
+                        fields = re.split(r' {2,}', line) if sep == 'spaces' else line.split(sep)
+                        labels = {ALIASES.get(normalized(f)) for f in fields}
+                        if len(fields) > 1 and ('name' in labels or {'first', 'last'} <= labels):
+                            delimiter = sep
+                            break
+                if delimiter == 'spaces':
+                    row = re.split(r' {2,}', line)
+                elif delimiter:
+                    row = next(csv.reader([line], delimiter=delimiter, skipinitialspace=True))
+                else:
+                    row = [line]
+                if rows and line_no == 1 and row == rows[0] and (delimiter or normalized(line) == 'name'):
+                    continue
+                if delimiter and rows and len(row) != len(rows[0]):
+                    raise ValueError(f'Check the columns on PDF page {page_no}, line {line_no}, or upload CSV.')
+                rows.append(row)
+                locations.append((page_no, line_no))
+                if len(rows) > MAX_ROWS + 1:
+                    raise ValueError('The document exceeds the 5,000-row import limit.')
+    except (PdfReadError, csv.Error) as exc:
+        raise ValueError('Please upload a readable text PDF or a CSV file.') from exc
+    if not rows:
+        raise ValueError('No text found in this PDF. Upload a text-based guest list or CSV.')
+    return rows, locations
+
+
 def extract(data, filename):
     if not data or len(data) > MAX_DOCUMENT_BYTES:
         raise ValueError('Choose a nonempty guest list up to 25 MiB.')
@@ -95,10 +149,7 @@ def extract(data, filename):
             root = ET.fromstring(z.read('word/document.xml'))
             rows = [[''.join(t.text or '' for t in p.findall('.//w:t', NS))] for p in root.findall('.//w:p', NS)]
     elif extension == 'pdf':
-        from pypdf import PdfReader
-        reader = PdfReader(io.BytesIO(data))
-        if len(reader.pages) > 100: raise ValueError('PDF exceeds the 100-page import limit.')
-        rows = [[line] for page in reader.pages for line in (page.extract_text() or '').splitlines()]
+        rows, locations = pdf_rows(data)
     else:
         raise ValueError('This file type cannot yet be extracted. Use XLSX, XLSM, CSV, TSV, JSON, TXT, DOCX or a text-based PDF.')
     if len(rows) > MAX_ROWS + 1: raise ValueError('The document exceeds the 5,000-row import limit.')
@@ -112,9 +163,11 @@ def extract(data, filename):
     if not has_header and any(len(row) > 1 for row in rows):
         return {'guests': [], 'unresolved': [{'row': 1, 'reason': 'Column headings are required for multiple columns.', 'values': rows[0]}], 'warnings': []}
     guests, unresolved = [], []
+    truncated = set()
     for n, row in enumerate(rows[1:] if has_header else rows, start=2 if has_header else 1):
         if not any(clean(v) for v in row): continue
-        fields = {h: clean(row[i]) for i, h in enumerate(headers) if h and i < len(row)} if has_header else {'name': clean(row[0])}
+        raw = {h: row[i] for i, h in enumerate(headers) if h and i < len(row)} if has_header else {'name': row[0]}
+        fields = {key: clean(value) for key, value in raw.items()}
         name = fields.get('name') or ' '.join(filter(None, [fields.get('first'), fields.get('last')]))
         if not name:
             unresolved.append({'row': n, 'reason': 'Missing guest name.', 'values': row}); continue
@@ -124,17 +177,53 @@ def extract(data, filename):
             unresolved.append({'row': n, 'reason': f"Unknown RSVP: {fields['rsvp']}", 'values': row}); continue
         flags = {}
         invalid_flag = None
-        for flag in ('wheelchair', 'warmRequired'):
+        for flag in ('wheelchair', 'warmRequired', 'warmPreferred', 'highchair'):
             value = clean(fields.get(flag)).lower()
             if value in ('yes', 'true', '1', 'required'): flags[flag] = True
             elif value in ('', 'no', 'false', '0', 'none'): flags[flag] = False
             else: invalid_flag = f'Unrecognized {flag} value: {value}'; break
         attendance = fields.get('attendance', '').lower()
-        if attendance not in ('', 'present', 'absent', 'not arrived', 'yes', 'no'):
+        attendance = {'': 'expected', 'not arrived': 'expected', 'yes': 'present', 'no': 'absent',
+                      'canceled': 'cancelled'}.get(attendance, attendance)
+        if attendance not in ('expected', 'present', 'absent', 'cancelled'):
             invalid_flag = f'Unrecognized attendance value: {attendance}'
+        rsvp = 'declined' if attendance == 'cancelled' else statuses[raw_rsvp]
+        if attendance == 'present' and rsvp != 'confirmed':
+            invalid_flag = 'Confirm the RSVP before marking this guest present.'
+        details = {}
+        for key in ('role', 'type', 'gender', 'notes', 'needs'):
+            value = fields.get(key)
+            if value:
+                if len(value) > 2000:
+                    truncated.add(key)
+                details[key] = value[:2000]
+        if fields.get('priority'):
+            try:
+                priority = float(fields['priority'])
+                if not math.isfinite(priority):
+                    raise ValueError
+                details['priority'] = priority
+            except ValueError:
+                invalid_flag = 'Priority must be a number.'
+        for key in ('interests', 'favorites'):
+            if not fields.get(key):
+                continue
+            values = raw[key] if isinstance(raw[key], list) else re.split(r'[,;|\n]', fields[key])
+            if len(values) > 100 or any(not isinstance(v, str) or len(v.strip()) > 200 for v in values):
+                invalid_flag = f'Check {key}. Use up to 100 short text entries.'
+                break
+            details[key] = list(dict.fromkeys(v.strip() for v in values if v.strip()))
         if invalid_flag:
             unresolved.append({'row': n, 'reason': invalid_flag, 'values': row}); continue
-        guests.append({'id': str(uuid.uuid4()), 'name': name, 'family': fields.get('family', ''), 'rsvp': statuses[raw_rsvp], 'meal': fields.get('meal', ''), 'dietary': fields.get('dietary', ''), 'wheelchair': flags['wheelchair'], 'warmRequired': flags['warmRequired'], 'present': attendance in ('present', 'yes'), 'sourceRow': n})
+        guests.append({'id': str(uuid.uuid4()), 'name': name, 'family': fields.get('family', ''),
+                       'rsvp': rsvp, 'meal': fields.get('meal', ''), 'dietary': fields.get('dietary', ''),
+                       'attendance': attendance, 'present': attendance == 'present',
+                       'sourceRow': n, **flags, **details})
+        if extension == 'pdf':
+            guests[-1]['sourcePage'], guests[-1]['sourceRow'] = locations[n-1]
     warnings = ['Missing RSVP values are marked pending; review before seating.'] if any(g['rsvp'] == 'pending' for g in guests) else []
-    if extension in ('pdf', 'docx'): warnings.append('Text was read as one name per line; review all extracted rows.')
+    if truncated:
+        warnings.append('Text longer than 2,000 characters was shortened in ' + ', '.join(sorted(truncated)) + '.')
+    if extension in ('pdf', 'docx') and len(rows[0]) == 1:
+        warnings.append('Text was read as one name per line; review all extracted rows.')
     return {'guests': guests, 'unresolved': unresolved, 'warnings': warnings}

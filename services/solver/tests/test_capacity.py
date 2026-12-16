@@ -45,6 +45,7 @@ def test_file_and_rows_boundaries():
 
 def test_full_roster_reaches_worker(monkeypatch):
     monkeypatch.setenv('WORKER','test')
+    monkeypatch.setenv('JOBS','test-jobs')
     client = Mock()
     monkeypatch.setattr(ai_jobs.boto3,'client',lambda _:client)
     guests = [{'id':str(i),'name':f'Person {i}','family':'Patel'} for i in range(5000)]

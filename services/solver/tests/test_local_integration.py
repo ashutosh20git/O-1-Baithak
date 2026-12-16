@@ -17,6 +17,7 @@ def test_upload_and_import_csv_through_local_services():
     request = urllib.request.Request('http://127.0.0.1:4000/api/documents', data=body, headers={'Content-Type': f'multipart/form-data; boundary={boundary}'})
     uploaded = json.load(urllib.request.urlopen(request))
     key = uploaded['key']
+    parsed = {}
     assert key.startswith('documents/') and key.endswith('.csv')
     try:
         request = urllib.request.Request('http://127.0.0.1:5000/api/import', data=json.dumps({'key': key}).encode(), headers={'Content-Type': 'application/json'})
@@ -24,9 +25,12 @@ def test_upload_and_import_csv_through_local_services():
         assert [g['name'] for g in parsed['guests']] == ['Raj', 'Raj']
         assert parsed['guests'][0]['id'] != parsed['guests'][1]['id']
         assert parsed['guests'][0]['meal'] == 'Jain'
+        assert parsed['graphKey']
     finally:
         s3 = boto3.client('s3', endpoint_url='http://127.0.0.1:4566', region_name='us-east-1', aws_access_key_id='test', aws_secret_access_key='test')
         s3.delete_object(Bucket='baithak-documents-local', Key=key)
+        if parsed.get('graphKey'):
+            s3.delete_object(Bucket='baithak-documents-local', Key=f"graphs/local/{parsed['graphKey']}.json")
 
 @pytest.mark.skipif(os.environ.get('RUN_LOCAL_INTEGRATION') != '1', reason='Requires local Floci')
 def test_workflow_worker_uses_only_opaque_s3_references(monkeypatch):

@@ -1,0 +1,25 @@
+.guest-desk{font:14px/1.55 'DM Sans',system-ui,sans-serif;color:#513931;overflow-wrap:anywhere;max-width:100%;background:#fffdf9;padding:clamp(12px,2vw,24px);border-radius:18px}
+.guest-desk :is(h2,h3){color:#67222f;font-family:Georgia,serif;font-weight:500;margin:14px 0}
+.guest-desk :is(input,select,button,textarea){color:#55232a;background:#fffefa;border:1px solid #dcc7b0;border-radius:9px;max-width:100%;font:inherit;min-width:0;padding:9px}
+.guest-desk input[type=checkbox]{accent-color:#792335;margin-right:6px}
+.guest-desk :is(input:not([type=checkbox]),select,textarea){display:block;margin:4px 0 0}
+.guest-desk textarea{width:100%;resize:vertical}
+.guest-desk label{font-size:13px;display:block;min-width:0;color:#6c433b}
+.guest-desk button{font-size:13px;font-weight:600;cursor:pointer}
+.guest-desk button:enabled:hover{border-color:#a68059;background:#faf1e4}
+.guest-desk .desk-primary,.guest-desk button.desk-primary:hover{background:#721b28;color:white}
+.guest-desk details{padding:12px 0;border-bottom:1px solid #f0dfce}
+.guest-desk summary{cursor:pointer;font-weight:600}
+.guest-desk .desk-row{display:flex;flex-wrap:wrap;gap:9px;align-items:flex-end;margin:14px 0}
+.guest-desk .desk-profile{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}
+.guest-desk .desk-profile input:not([type=checkbox]){width:100%}
+.guest-desk .desk-list{max-height:200px;overflow:auto;margin-block:10px}
+.guest-desk .desk-list button{margin:3px}
+.guest-desk .desk-open{border-radius:14px;background:#faf4ea;padding:16px;margin-top:12px}
+.guest-desk .desk-open p{white-space:pre-wrap}
+.guest-desk .desk-person{display:grid;grid-template-columns:minmax(150px,2fr) repeat(3,minmax(110px,1fr));gap:12px;border-bottom:1px solid #f0dfce;padding:9px 0;align-items:center}
+.guest-desk .desk-person button:first-child{border:none;text-align:left;background:transparent}
+.guest-desk .desk-person small{font-weight:400;color:#865847;display:block}
+.guest-desk i{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:6px}
+.guest-desk .desk-error{color:#9a271d}
+@media(max-width:950px){.guest-desk .desk-person{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}}

@@ -5,7 +5,8 @@
 }
 .chat-head { display:flex; align-items:center; justify-content:space-between; padding:15px 5vw; color:#ffe6ad; background:linear-gradient(115deg,#410008,#7c161f 65%,#50030c); border-bottom:2px solid var(--gold) }
 .chat-space { display:flex; flex-direction:column; width:min(780px,94vw); margin:0 auto; min-height:0; flex:1; transform-origin:top right; padding-bottom:max(12px,env(safe-area-inset-bottom)) }
-.conversation { flex:1; overflow:auto; display:flex; flex-direction:column; padding:24px 10px; scrollbar-width:thin }
+.conversation { flex:1; overflow:auto; display:flex; flex-direction:column; padding:24px 10px; scrollbar-width:thin; overscroll-behavior:contain }
+.conversation > * { flex:none }
 .welcome { text-align:center; margin:auto; padding:20px 0 }
 .motif { display:inline-block; font:46px/1 Georgia,serif; color:var(--gold); animation:rise .65s both }
 .welcome h1 { margin:12px 0; color:var(--wine); font:normal clamp(34px,6vw,62px)/1.1 Georgia,serif; letter-spacing:-.045em }
@@ -19,7 +20,7 @@
 .attachment button,.dismiss { background:transparent; border:none; cursor:pointer; color:inherit; font-size:24px; width:40px; height:40px }
 
 .upload-dialog { text-align:center }
-.upload-dialog::backdrop { background:#33071266; backdrop-filter:blur(5px) }
+.upload-dialog::backdrop,.map-dialog::backdrop { background:#33071266; backdrop-filter:blur(5px) }
 .dismiss { position:absolute; top:12px; right:12px }
 .file-zone { display:grid; gap:8px; padding:24px 14px; border-radius:18px; border:1px dashed #b98b62; background:#f9eddd; margin:24px 0 12px; color:var(--wine); cursor:pointer; position:relative }
 .file-zone input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer }

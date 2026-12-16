@@ -11,7 +11,11 @@
     "start": "npm start -w @baithak/web",
     "start:api": "npm start -w @baithak/api",
     "start:solver": "python services/solver/server.py",
-    "test": "npm test --workspaces --if-present && python -m pytest services/solver/tests -q",
-    "build": "npm run build --workspaces --if-present && python -m compileall -q services/solver"
+    "test": "npm test --workspaces --if-present && python -m pytest services/solver/tests infrastructure/drafts -q",
+    "build": "npm run build --workspaces --if-present && python -m compileall -q services/solver",
+    "test:wedding": "node scripts/check-wedding.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
   }
 }

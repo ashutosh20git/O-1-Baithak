@@ -4,6 +4,12 @@ The SAM template defines an invite-only Cognito pool and authenticated HTTP rout
 
 ## Hosted deployment
 
+### Guest graphs and model usage
+
+On a successful import the import function writes an encrypted JSON graph under `graphs/<subject>/<graphKey>.json` in the existing document bucket. The API derives the subject from the authenticated request and only accepts a 32-character hexadecimal key. Local Floci uses `graphs/local/` and has no user isolation. Apply any retention or erasure policy to both source documents and graphs. Uploads and graphs persist when the user closes the tab. A graph write at import and graph reads during chat add storage and request costs.
+
+Both interpretation paths check scope before invoking a provider. Roster queries and common edits return immediately. For advanced requests the hosted API uses a conditional counter in the existing jobs table to allow up to 12 jobs per account per calendar minute, shared by chat and manual suggestions. Local development shares one in-process allowance. This limits request frequency, not total spend. Fallback attempts can add cost. The hosted worker receives a selected roster for chat, and has no graph read permission. The manual planner still sends its explicitly reviewed roster.
+
 ### Switching the hosted model
 
 The hosted planner reads the provider and model IDs through its authenticated API before asking for confirmation. The API reads the SSM String `/baithak/ai/routing` again before queuing a job. Each job keeps those settings. No rebuild is needed to change the next request. Only the interpretation worker reads the SSM SecureString `/baithak/ai/gemini-key`. Never put credentials in the routing parameter or frontend.
@@ -25,7 +31,9 @@ The planner asks before sending instructions, guest identifiers, names, families
 
 ### AWS resources
 
-Hosted drafts use one DynamoDB item per Cognito user, containing the current plan and requirements. A conditional version check rejects conflicting saves. The size limits are 2,000,000 bytes of compact JSON and 400,000 bytes after compression. There is no multi-event history. The table is retained on stack deletion. Local drafts stay in browser storage and are not automatically migrated. Nova Lite needs nonzero inference quotas. If access is unavailable, the planner can still use manually entered seating rules.
+The Sharing panel uses `/api/events`. DynamoDB tracks membership, versions and history. Compressed plan snapshots live in S3. A conditional version check rejects conflicting saves. Owners and planners can reopen pending proposals. Family or attendance edits invalidate pending seating. Venue staff see the approved chart only. A one-use ticket connects the WebSocket, with periodic refresh as a fallback. Local drafts stay on the device until shared. The older single-draft API is separate.
+
+Pass `-QlooKeyParameter` with the path of a SecureString to enable optional favourite matching. The local solver accepts `QLOO_API_KEY`. Manual tags, seating and swap audits work without a Qloo key.
 
 The hosting prerequisites are defined in `infrastructure/hosting.yaml`. Deploy it as a separate stack called `baithak-hosting` with the same profile and region. Use its ArtifactBucket, Repository and AmplifyAppId outputs below. The API error and workflow failure alarms are visible in CloudWatch. Alert delivery requires a separate notification destination.
 
