@@ -68,3 +68,4 @@
 .gp-foot{text-align:center;color:#a5917f;font-size:12px;margin-top:26px}
 .gp :focus-visible{outline:3px solid #b47a49;outline-offset:2px}
 @media print{.gp-hero{background:none;color:#000;border-radius:0}.gp-ghost-light,.gp-top select{display:none}.gp-card{box-shadow:none;break-inside:avoid}}
+.gp-3d{width:100%;margin-top:10px}

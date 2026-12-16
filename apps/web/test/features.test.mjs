@@ -154,6 +154,12 @@ test('portal snapshot hides private data and inbox replies update each function'
   assert.equal(s.guests[1].functions[p.id].table, 'Table A');
   assert.ok(s.guests[1].functions[p.id].mates.includes('Dadi'));
   assert.equal(s.staff.functions[0].plates, 6);
+  // The 3D room shows which chairs are taken, never who sits there.
+  const hall = s.functions[0].hall;
+  assert.equal(hall.tables.length, 3);
+  assert.equal(hall.tables[0].chairs.filter(c => c.taken).length, 3);
+  assert.ok(!JSON.stringify(hall).includes('Dadi') && !JSON.stringify(hall).includes('g0'));
+  assert.equal(s.guests[1].functions[p.id].chairId, 'A1');
   const t = p.guests[4].portalToken;
   const sum = applyInbox(p, [
     { id: 'e1-aaaaaaaa', type: 'rsvp', token: t, functions: { [p.id]: 'declined' }, meal: 'Jain', extra: [{ name: 'Tara', type: 'child' }], at: 'now' },

@@ -10,7 +10,7 @@ import RuleDesk from './RuleDesk';
 import ReviewDesk from './ReviewDesk';
 import LiveDesk from './LiveDesk';
 import SocialDesk from './SocialDesk';
-import FloorPlan from './FloorPlan';
+import { VenueViews } from './HallEntry';
 import PrintStudio from './PrintStudio';
 import SharePanel from './SharePanel';
 import ActionDesk,{BrowserActions} from './ActionDesk';
@@ -412,7 +412,7 @@ export default function Planner({initial='Events'}) {
         {tab==='Assistant'&&<RequirementsFlow {...{plan,onChat,navigate,command,requestSocial,preview,isCurrent}}/>}
         {tab==='Events'&&<EventDesk {...props}/>}
         {tab==='Guests'&&<GuestDesk {...props}/>}
-        {tab==='Venue'&&<FloorPlan {...props} violations={issues}/>}
+        {tab==='Venue'&&<VenueViews {...props} violations={issues}/>}
         {tab==='Rules'&&<RuleDesk {...props}/>}
         {tab==='Review'&&<ReviewDesk {...props}/>}
         {tab==='Social'&&<SocialDesk {...props}/>}

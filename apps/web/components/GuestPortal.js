@@ -2,6 +2,21 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { translate, uiLanguages, saveLanguage } from './i18n-ui.mjs';
+import dynamic from 'next/dynamic';
+import { createPortal } from 'react-dom';
+
+// The 3D room loads only when a guest asks for it.
+const Hall = dynamic(() => import('./Hall3D'), { ssr: false });
+
+// Build a plan the hall can draw: furniture, unnamed figures in taken chairs, and this guest.
+function hallPlan(fn, me) {
+  const guests = [], assignments = {};
+  for (const t of fn.hall.tables) for (const c of t.chairs) if (c.taken && c.id !== fn.chairId) {
+    guests.push({ id: 'x' + c.id, name: '', rsvp: 'confirmed' }); assignments['x' + c.id] = c.id;
+  }
+  guests.push({ id: me.id, name: me.name, rsvp: 'confirmed' }); assignments[me.id] = fn.chairId;
+  return { name: fn.fn, venue: { widthMetres: fn.width, heightMetres: fn.height }, tables: fn.hall.tables, amenities: fn.hall.amenities, guests, assignments };
+}
 
 const api = '/api/portal/guest/';
 const queueKey = t => 'baithak-guest-queue-' + t;
@@ -74,6 +89,7 @@ export default function GuestPortal() {
   const [meal, setMeal] = useState('');
   const [extra, setExtra] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [hall, setHall] = useState(null);
   const t = (k, v) => translate(lang, k, v);
 
   const load = useCallback(async tok => {
@@ -142,6 +158,7 @@ export default function GuestPortal() {
           {fn.dinner && <div><small>{t('dinnerAt')}</small><b>{fn.dinner}</b></div>}</div>
         {fn.mates.length > 0 && <p className="gp-mates"><small>{t('tablemates')}</small>{fn.mates.join(' · ')}</p>}
         <RouteMap fn={fn} t={t} />
+        {fn.hall && fn.chairId && <button className="gp-secondary gp-3d" onClick={() => setHall(fn.id)}>{t('see3d')}</button>}
       </> : <p className="gp-muted">{t('notSeated')}</p>)}
       {fn.rsvp === 'confirmed' && (fn.checkedIn
         ? <p className="gp-ok">✓ {t('checkedIn')}</p>
@@ -194,5 +211,11 @@ export default function GuestPortal() {
         }} /></label>
     </section>
     <footer className="gp-foot">Baithak · बैठक</footer>
+    {hall && (() => {
+      const fn = data.functions.find(f => f.id === hall);
+      if (!fn?.hall) return null;
+      return createPortal(<Hall plan={hallPlan(fn, { id: 'me', name: data.guest.name })} title={fn.fn + ' · ' + fn.table} full onClose={() => setHall(null)}
+        guest={{ id: 'me', table: fn.table, chair: fn.chair, chairLabel: t('chair'), follow: t('follow3d') }} />, document.body);
+    })()}
   </main>;
 }

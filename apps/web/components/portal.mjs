@@ -25,7 +25,7 @@ export function snapshot(plans, lang = 'en') {
     return { id: p.id, fn: p.wedding?.fn || p.name, date: p.date, venue: p.venue.name || '', width: p.venue.widthMetres, height: p.venue.heightMetres,
       entrance: entrance ? point(entrance.xMetres, entrance.yMetres) : null,
       tables: p.tables.map(t => ({ id: t.id, name: t.name, at: point(t.xMetres, t.yMetres), round: !['rectangle', 'banquet', 'row'].includes(t.shape) })),
-      schedule: (p.schedule || []).map(s => ({ time: s.time, title: s.title })) };
+      schedule: (p.schedule || []).map(s => ({ time: s.time, title: s.title })), hall: hallLayout(p) };
   });
   const people = new Map();
   for (const p of plans) {
@@ -36,7 +36,7 @@ export function snapshot(plans, lang = 'en') {
       const row = people.get(g.id) || { token: g.portalToken, id: g.id, name: g.name, family: g.family || '', meal: g.meal || '', functions: {} };
       const s = at.get(shown.assignments[g.id]);
       const mates = s ? occupants(shown, s.t.id).filter(m => m.id !== g.id).map(m => m.name).slice(0, 12) : [];
-      row.functions[p.id] = { rsvp: g.rsvp, checkedIn: !!g.present, table: s?.t.name || '', tableId: s?.t.id || '', chair: s?.c.label || '',
+      row.functions[p.id] = { rsvp: g.rsvp, checkedIn: !!g.present, table: s?.t.name || '', tableId: s?.t.id || '', chair: s?.c.label || '', chairId: s?.c.id || '',
         mates, dinner: s && p.waves ? waveFor(shown, s.t.id) || '' : '' };
       people.set(g.id, row);
     }
@@ -52,6 +52,20 @@ export function snapshot(plans, lang = 'en') {
       schedule: p.schedule || [], waves: p.waves ? dinnerWaves(p, p.waves).map(w => ({ time: w.time, count: w.count, tables: w.tables.map(t => t.name) })) : [] };
   }) };
   return { wedding, functions, guests: [...people.values()], staff };
+}
+
+// The room for the guest's 3D view: furniture and which chairs are taken, never who sits in them.
+function hallLayout(p) {
+  const shown = p.approvedSnapshot ? p.approved : p.assignments;
+  const taken = new Set(Object.values(shown || {}));
+  const num = v => v == null ? undefined : +(+v).toFixed(2);
+  return {
+    tables: p.tables.map(t => ({ id: t.id, name: t.name, shape: t.shape, xMetres: num(t.xMetres), yMetres: num(t.yMetres), widthMetres: num(t.widthMetres),
+      heightMetres: num(t.heightMetres), rotation: t.rotation || 0,
+      chairs: t.chairs.map(c => ({ id: c.id, label: c.label, localXMetres: num(c.localXMetres), localYMetres: num(c.localYMetres), wheelchair: !!c.wheelchair, taken: taken.has(c.id) })) })),
+    amenities: (p.amenities || []).filter(a => !a.hidden).map(a => ({ id: a.id, type: a.type, name: a.name, xMetres: num(a.xMetres), yMetres: num(a.yMetres),
+      widthMetres: num(a.widthMetres), heightMetres: num(a.heightMetres), rotation: a.rotation || 0 }))
+  };
 }
 
 export async function publish(plans, lang, origin = '') {

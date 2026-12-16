@@ -5,6 +5,7 @@ import { confirmed, solverInput, table } from './operations.mjs';
 import './social-live.css';
 import {guestTag,count} from './text.mjs';
 import {WalkIns,CheckIn,HelpList,OfflineCopy} from './LiveExtras';
+import {HallLauncher} from './HallEntry';
 
 function Options({results, plan, propose, busy}) {
   if(!results) return null;
@@ -149,7 +150,10 @@ export default function LiveDesk(props) {
   const {plan,navigate}=props;
   const key=plan.id+'-'+plan.revision;
   const blocked=plan.pendingQuestion || plan.requirementsResolved===false || plan.importIssues?.length;
+  const checkIn=id=>props.command('update_guest',{guestId:id,changes:{attendance:'present'}});
   return <div className="fit-desk ft">
+    <div className="ft-wide"><HallLauncher plan={plan} mode="arrival" checkIn={checkIn} heading="Arrivals in 3D"
+      text="Green guests have arrived. Tap anyone to see their seat, route and check them in."/></div>
     <CheckIn {...props}/>
     <WalkIns {...props}/>
     <HelpList {...props}/>
