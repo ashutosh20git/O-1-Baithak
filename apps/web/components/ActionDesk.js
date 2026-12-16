@@ -40,6 +40,8 @@ export function BrowserActions({enabled,plan,state,command,notify}) {
   return null;
 }
 
+const readable=name=>name.charAt(0).toUpperCase()+name.slice(1).replace(/_/g,' ');
+
 export default function ActionDesk({plan,state,command,enabled,setEnabled,checkpoints}) {
   const [chosen,setChosen]=useState('list_guests'), [data,setData]=useState('{}'), [output,setOutput]=useState('');
   const supported=!!(document.modelContext||navigator.modelContext)?.registerTool;
@@ -55,13 +57,17 @@ export default function ActionDesk({plan,state,command,enabled,setEnabled,checkp
     <h2>Assistant actions · {Object.keys(tools).length}</h2>
     {supported?<label><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked&&confirm('Allow a connected browser agent to read this event? Edits still ask for confirmation.'))}/> Enable WebMCP for this event</label>:
       <p>WebMCP is unavailable in this browser. Try the same actions here.</p>}
-    <div className="planner-scroll">{Object.keys(tools).map(name=><div className="planner-line" key={name}>
-      <button className="planner-link-button" onClick={()=>choose(name)}>{name}</button>
-      <span>{lockedReason(name,plan,state)||'Available'}</span>
+    <p className="muted">Advanced tools used by connected AI agents. Most planning is easier in the other tabs.</p>
+    <div className="planner-scroll action-list">{Object.keys(tools).map(name=><div className="planner-line" key={name} aria-current={chosen===name||undefined}>
+      <button className="planner-link-button" onClick={()=>choose(name)}>{readable(name)}<code>{name}</code></button>
+      <span data-locked={!!lockedReason(name,plan,state)||undefined}>{lockedReason(name,plan,state)||'Available'}</span>
     </div>)}</div>
   </section><section className="planner-panel">
-    <h2>{chosen}</h2><p>{description(chosen)}</p><small>{tools[chosen]||'No arguments'} · ? optional</small>
-    <textarea rows={7} aria-label="Action arguments" value={data} onChange={e=>setData(e.target.value)}/>
+    <h2>{readable(chosen)}</h2><p>{description(chosen)}</p>
+    <details className="action-args"><summary>Arguments (JSON)</summary>
+      <small>{tools[chosen]||'No arguments'} · ? optional</small>
+      <textarea rows={7} aria-label="Action arguments" value={data} onChange={e=>setData(e.target.value)}/>
+    </details>
     <button className="planner-primary" disabled={!!lockedReason(chosen,plan,state)} onClick={async()=>{
       try{setOutput(JSON.stringify(await command(chosen,JSON.parse(data)),null,2));}catch(e){setOutput(e.message);}
     }}>Run action</button><pre className="planner-scroll">{output}</pre>

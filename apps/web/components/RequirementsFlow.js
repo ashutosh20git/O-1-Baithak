@@ -85,6 +85,17 @@ function fetchGraph(graphKey, signal) {
   return post('interpret', { action: 'graph', graphKey }, signal);
 }
 
+// Long "X seats A, B, C…" answers read better as a list of names.
+function ReplyText({ text }) {
+  const list = /^([^\n:]{1,80}?) (seats|are|includes?):? ([^\n]+?)\.?$/.exec(text || '');
+  const names = list?.[3].split(/, (?:and )?| and /);
+  if (!names || names.length < 4) return <p>{text}</p>;
+  return <>
+    <p>{list[1]} {list[2]} {names.length} guests:</p>
+    <ul className="reply-list">{names.map((name, i) => <li key={i}>{name}</li>)}</ul>
+  </>;
+}
+
 export default function RequirementsFlow({plan, onChat, navigate, command, requestSocial, preview, isCurrent}) {
   const dialog = useRef(null);
   const input = useRef(null);
@@ -311,7 +322,7 @@ export default function RequirementsFlow({plan, onChat, navigate, command, reque
           {role === 'user' ? <p className="bubble"><span className="sr-only">You. </span>{text}</p> :
             <div className="reply">
               <span className="bot-name"><span aria-hidden="true">✳</span> Baithak</span>
-              <p>{text}</p>
+              <ReplyText text={text} />
               <Sources sources={sources} document={draft.document} onExplore={() => setExplore({
                 query: draft.turns[i-1]?.text, matches: graphMatches || sources.map(s => Number(s.ref.slice(1))-1)
               })} />
@@ -348,12 +359,12 @@ export default function RequirementsFlow({plan, onChat, navigate, command, reque
             </svg>View knowledge graph</button>}
         </div>}
         <textarea rows="1" ref={input} aria-label="Seating requirements" maxLength={MAX_MESSAGE}
-          placeholder={draft.scene ? 'Ask about a table or describe a change…' : draft.document ? 'Ask about your guests or plan seating…' : 'Try “120 guests, 8 per table”…'} value={text}
+          placeholder={draft.scene || plan.tables?.length ? 'Ask about a table or describe a change…' : draft.document ? 'Ask about your guests or plan seating…' : 'Try “120 guests, 8 per table”…'} value={text}
           readOnly={locked} onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e); }} />
         <div className="compose-actions">
           {!draft.document && <button type="button" className="round-control" aria-label="Attach guest list" title="Attach guest list"
-            disabled={locked} onClick={() => dialog.current.showModal()}>+</button>}
+            disabled={locked} onClick={() => dialog.current.showModal()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>}
           <VoiceInput language={draft.voiceLanguage} onLanguage={voiceLanguage => save({ ...draft, voiceLanguage })}
             onBusy={setListening} onText={words => setText(prev => joinSpeech(prev, words))} disabled={!!busy} />
           <button className="round-control send" aria-label="Send requirements" disabled={locked || (!text.trim() && !canSendList)}>

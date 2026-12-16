@@ -5,6 +5,7 @@ import { seats, explain } from './operations.mjs';
 import { attendanceOf, reviewPaste, statistics } from './guest-tools.mjs';
 import { venueModel } from './venue-model.mjs';
 import './desks.css';
+import {guestTag} from './text.mjs';
 
 const replies=['pending','confirmed','declined'];
 const arrival=['expected','present','absent','cancelled'];
@@ -90,6 +91,15 @@ export default function GuestDesk({plan,command,navigate,notify,restricted=false
       await command('add_guest',{name:changes.name,changes});
     if(ok!==false)open('');
   }
+  const pages=Math.max(1,Math.ceil(rows.length/40));
+  const pager=place=><div className={'desk-row desk-pager '+place}>
+    <strong>{rows.length===1?'1 match':rows.length+' matches'}</strong>
+    <span className="desk-pages">
+      <button disabled={!current} onClick={()=>{turn(current-1);if(place==='bottom')window.scrollTo({top:0});}}>Previous</button>
+      <span>Page {current+1} of {pages}</span>
+      <button disabled={(current+1)*40>=rows.length} onClick={()=>{turn(current+1);if(place==='bottom')window.scrollTo({top:0});}}>Next</button>
+    </span>
+  </div>;
   return <section className="planner-panel guest-desk">
     <div className="desk-row">
       <button className="desk-primary" onClick={()=>open('new')}>+ Add guest</button>
@@ -132,18 +142,14 @@ export default function GuestDesk({plan,command,navigate,notify,restricted=false
       <label>Attendance<select value={attendance} onChange={e=>show(e.target.value)}><option value="">All</option>{options(arrival)}</select></label>
       <label><input type="checkbox" checked={unseated} onChange={e=>toggle(e.target.checked)}/> Unseated</label>
     </div>
-    <div className="desk-row">
-      <strong>{rows.length} matches</strong>
-      <button disabled={!current} onClick={()=>turn(current-1)}>Previous</button>
-      Page {current+1}
-      <button disabled={(current+1)*40>=rows.length} onClick={()=>turn(current+1)}>Next</button>
-    </div>
+    {pager('top')}
+    <div className="desk-person desk-head" aria-hidden="true"><span>Guest</span><span>RSVP</span><span>Arrival</span><span>Seat</span></div>
     {rows.slice(current*40,current*40+40).map(g=>{
       const seat=lookup.get(plan.assignments[g.id]);
       return <div key={g.id} className="desk-person">
         <button onClick={e=>{open(g.id);e.target.closest('.guest-desk').scrollIntoView({block:'start'});}}>
           <i style={{background:colours.get(g.family)}}/>{g.name}{g.pin?' ⚑':''}
-          <small>{g.family} · {g.type} · {g.id.slice(0,8)} {g.highchair?' · Highchair':''}</small>
+          <small>{[g.family,g.type,guestTag(plan.guests,g),g.highchair&&'Highchair'].filter(Boolean).join(' · ')}</small>
         </button>
         <select aria-label={'RSVP for '+g.name} value={g.rsvp} onChange={e=>save(g,{rsvp:e.target.value,attendance:'expected'})}>{options(replies)}</select>
         <select aria-label={'Arrival for '+g.name} disabled={restricted||g.rsvp!=='confirmed'} value={attendanceOf(g)}
@@ -151,5 +157,6 @@ export default function GuestDesk({plan,command,navigate,notify,restricted=false
         <button onClick={()=>command('point_at',{id:g.id})} disabled={g.rsvp!=='confirmed'}>{seat?seat.t.name+' · '+seat.c.label:g.rsvp==='confirmed'?'Waiting':'No seat'}</button>
       </div>;
     })}
+    {rows.length>40&&pager('bottom')}
   </section>;
 }

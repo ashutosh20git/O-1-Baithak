@@ -5,6 +5,7 @@ import { copyEvent, dinner, exercise, setupEvent, roomReport } from './event-too
 import { statistics } from './guest-tools.mjs';
 import { shapes, venueModel, warnings } from './venue-model.mjs';
 import VenueMap from './VenueMap';
+import { count } from './text.mjs';
 import './events.css';
 
 function countdown(date) {
@@ -128,10 +129,11 @@ export default function EventDesk(props) {
       <div className="event-list">
         {events.map(p=><article key={p.id} aria-current={plan.id===p.id}>
           <button onClick={()=>open(p)} disabled={plan.id===p.id}>
-            <strong>{p.name}</strong><small>{p.venue?.name} · {countdown(p.date)}</small>
-            <small>{p.guests.length} invitations · {p.tables.length} tables · Revision {p.revision}</small>
+            <strong>{p.name}</strong><small>{[p.venue?.name,countdown(p.date)].filter(Boolean).join(' · ')}</small>
+            <small>{count(p.guests.length,'invitation')} · {count(p.tables.length,'table')} · Revision {p.revision}</small>
           </button>
-          <button aria-label={'Delete '+p.name} onClick={()=>remove(p.id)}>×</button>
+          <button className="event-delete" aria-label={'Delete '+p.name} title={'Delete '+p.name} onClick={()=>remove(p.id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
         </article>)}
       </div>
     </section>
@@ -187,10 +189,10 @@ export default function EventDesk(props) {
         </p>)}
         <button onClick={()=>navigate('Venue')}>Check suitable chairs</button>
         <h3>Movement since approval</h3>
-        {movement?<p>Current draft · {movement.tables} table changes · {movement.chairs} chair changes</p>:
+        {movement?<p>Current draft · {count(movement.tables,'table change')} · {count(movement.chairs,'chair change')}</p>:
           <p>Approve a first layout to compare future moves.</p>}
         {preview?.result?.chairMoves!=null&&<button onClick={()=>navigate('Review')}>
-          Proposed · {preview.result.tableMoves} table changes · {preview.result.chairMoves} chair changes
+          Proposed · {count(preview.result.tableMoves,'table change')} · {count(preview.result.chairMoves,'chair change')}
         </button>}
       </section>
       <section>
@@ -206,8 +208,8 @@ export default function EventDesk(props) {
     </div>
     <section className="event-alerts">
       <h2>Room conflicts · {alerts.length}</h2>
-      <p><meter aria-label="Room warnings" value={alerts.length} max={Math.max(1,alerts.length,plan.tables.length)} />
-        {' '}{issues.length} seating issues · {roomIssues.length} layout warnings</p>
+      <p className="event-chips"><span data-level={issues.length?'bad':'ok'}>{count(issues.length,'seating issue')}</span>
+        <span data-level={roomIssues.length?'warn':'ok'}>{count(roomIssues.length,'layout warning')}</span></p>
       <p>Red lines join guests in conflict. Red outlines flag affected tables and objects.</p>
       <div className="event-warning-list">
         {alerts.map((v,i)=>{

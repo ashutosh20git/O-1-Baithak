@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { mutate, checkRule } from './commands.mjs';
 import { validate } from './operations.mjs';
 import './desks.css';
+import {guestTag} from './text.mjs';
 
 const kinds={together:'Together',apart:'Apart',fixed_table:'Fixed table',head_table:'Head table',
   distribution:'Spread across tables',role:'Role restriction',precedence:'Precedence order',proximity:'Distance to venue object'};
@@ -62,8 +63,8 @@ export default function RuleDesk({plan,command,edit,navigate,notify}) {
       notify(err.message);
     }
   }
-  const guestOptions=guests=>guests.map(g=><option key={g.id} value={g.id}>{g.name} · {g.family} · {g.id.slice(0,8)}</option>);
-  return <section className="planner-panel guest-desk">
+  const guestOptions=guests=>guests.map(g=><option key={g.id} value={g.id}>{[g.name,g.family,guestTag(plan.guests,g)].filter(Boolean).join(' · ')}</option>);
+  return <><section className="planner-panel guest-desk">
     <div className="desk-row">
       <button onClick={()=>navigate('Assistant')}>Describe a seating request</button>
       <button onClick={()=>navigate('Social')}>Neighbour preferences</button>
@@ -87,7 +88,7 @@ export default function RuleDesk({plan,command,edit,navigate,notify}) {
       {form.type==='precedence'&&<p>Add guests in order of precedence. Smaller table ranks take priority.</p>}
       <div className="desk-list">{form.guests.map((id,i)=>
         <button type="button" key={id} onClick={()=>change({guests:form.guests.filter(v=>v!==id)})}>
-          {i+1}. {names.get(id)} · {id.slice(0,8)} ×</button>)}</div>
+          {i+1}. {names.get(id)} ×</button>)}</div>
       <div className="desk-row">
         {['fixed_table','head_table'].includes(form.type)&&<label>Destination<select required={form.type==='fixed_table'} value={form.tableId||''} onChange={e=>change({tableId:e.target.value})}>
           <option value="">{form.type==='head_table'?'Any designated head table':'Select table'}</option>{plan.tables.map(option)}</select></label>}
@@ -100,11 +101,15 @@ export default function RuleDesk({plan,command,edit,navigate,notify}) {
           <label>Metres<input required={form.mandatory!==false} placeholder={form.mandatory===false?'Relative zone':''} type="number" min={0} step={.01} value={form.distanceMetres??''} onChange={e=>change({distanceMetres:e.target.value})}/></label>
         </>}
       </div>
-      <p>{describe(form)}</p>
+      {form.guests.length>0&&<p className="desk-summary">Rule preview · {describe(form)}</p>}
       {error&&<p className="desk-error" role="alert">Rejected · {error}</p>}
-      <button className="desk-primary">{form.id?'Save changes':'Apply rule'}</button>
-      <button type="button" onClick={reset}>Clear</button>
+      <div className="desk-row">
+        <button className="desk-primary">{form.id?'Save changes':'Apply rule'}</button>
+        <button type="button" onClick={reset}>Clear</button>
+      </div>
     </form>
+  </section>
+  <section className="planner-panel guest-desk desk-ledger">
     <h2>Requirement ledger</h2>
     <label>Filter by guest<select value={filter} onChange={e=>choose(e.target.value)}><option value="">All guests</option>{guestOptions(plan.guests)}</select></label>
     {(plan.requirements||plan.pendingQuestion)&&<p>{plan.requirementsResolved&&!plan.pendingQuestion?'Reviewed':'Unresolved'} · {plan.requirements} {plan.pendingQuestion}</p>}
@@ -122,13 +127,13 @@ export default function RuleDesk({plan,command,edit,navigate,notify}) {
     {plan.rules.filter(r=>!filter||r.guests?.includes(filter)||r.type==='role'&&!r.guests?.length&&plan.guests.some(g=>g.id===filter&&g.role===r.role)).map(r=>
       <div key={r.id} className="desk-open">
         <strong>{r.mandatory===false?'Preference':'Mandatory'} · {r.status||'Applied'}</strong>
-        <p>{r.text}</p><p>{describe(r)}</p>
-        <button onClick={e=>{set({...blank,...r});reject('');e.target.closest('.guest-desk').scrollIntoView({block:'start'});}}>Edit</button>
+        {r.text&&<p>{r.text}</p>}<p>{describe(r)}</p>
+        <div className="desk-row"><button onClick={e=>{set({...blank,...r});reject('');e.target.closest('.guest-desk').scrollIntoView({block:'start'});}}>Edit</button>
         <button onClick={()=>{
           if(!r.fromChat)command('remove_constraint',{ruleId:r.id});
           else edit(d=>{detach(d,r.id);mutate(d,'remove_constraint',{ruleId:r.id});},'Removed chat rule');
-        }}>Remove</button>
+        }}>Remove</button></div>
       </div>)}
     {issues.filter(v=>!filter||v.guests.includes(filter)).map((v,i)=><p key={i} className="desk-error">{v.message}</p>)}
-  </section>;
+  </section></>;
 }

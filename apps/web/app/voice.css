@@ -7,7 +7,6 @@
 .round-control.send,.round-control:hover:not(:disabled) { background:var(--wine); color:white }
 .round-control:disabled,button:disabled { opacity:.5; cursor:default }
 .voice-note { position:absolute; left:0; right:0; bottom:-27px; text-align:center; color:#79594e; font:12px/18px 'DM Sans',sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:ltr }
-.planner .voice-inline { position:relative; margin-bottom:44px }
 .planner .voice-inline select { width:auto }
 .planner .sent-instructions { white-space:pre-wrap; overflow-wrap:anywhere }
 .planner-intro>div:first-child { min-width:0 }

@@ -29,3 +29,11 @@
 .fit-desk-scroll th{position:sticky;top:0;background:#f7ede1;color:#742e33}
 .fit-desk-report{margin-top:18px}
 .fit-desk details{margin:12px 0}
+.fit-desk .fit-desk-top{align-items:start}
+.fit-desk .fit-desk-top textarea{min-height:96px}
+.fit-desk form.fit-desk-fields>button{align-self:end}
+.live-candidates-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;margin:14px 0 6px}
+.live-candidates-head span{color:#8a7062;font-size:12px}
+.fit-desk .live-candidates{max-height:320px;margin-top:0;border:1px solid #eadfd1;border-radius:10px;padding:4px 12px;background:#fffefb}
+.fit-desk .live-candidates label.fit-desk-choice{margin:0;padding:8px 0;border-bottom:1px solid #f1e8dd}
+.fit-desk .live-candidates label.fit-desk-choice:last-child{border-bottom:0}

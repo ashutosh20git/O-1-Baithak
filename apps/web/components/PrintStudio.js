@@ -62,18 +62,18 @@ export default function PrintStudio({plan}) {
       <button onClick={()=>exportChart(plan,'markdown',draft)}>Table Markdown</button>
     </div>
     <div className="studio-layout">
-      <aside className="studio-side">
-        {['title','subtitle','couple','date','venue'].map(k=><label key={k}>{k}<input value={field(k)}
+      <aside className="studio-side print-side">
+        {['title','subtitle','couple','date','venue'].map(k=><label key={k}>{k[0].toUpperCase()+k.slice(1)}<input value={field(k)}
           maxLength={65} onChange={e=>update(k,e.target.value)}/></label>)}
         <label>Paper<select value={settings.paper} onChange={e=>update('paper',e.target.value)}>
           {Object.keys(papers).map(k=><option key={k}>{k}</option>)}</select></label>
         <label>Typeface<select value={settings.font} onChange={e=>update('font',e.target.value)}>
           {['Georgia','Arial','Garamond','Verdana'].map(k=><option key={k}>{k}</option>)}</select></label>
-        {['landscape','colour','grid','outlines'].map(k=><label key={k}>
-          <input type="checkbox" checked={!!settings[k]} onChange={e=>update(k,e.target.checked)}/>{k}</label>)}
+        <div className="print-checks">{['landscape','colour','grid','outlines'].map(k=><label key={k}>
+          <input type="checkbox" checked={!!settings[k]} onChange={e=>update(k,e.target.checked)}/>{k[0].toUpperCase()+k.slice(1)}</label>)}</div>
         <h3>Sections</h3>
-        {Object.entries(sections).map(([k,text])=><label key={k}>
-          <input type="checkbox" checked={!!enabled[k]} onChange={e=>{include({...enabled,[k]:e.target.checked});turn(0);}}/>{text}</label>)}
+        <div className="print-checks">{Object.entries(sections).map(([k,text])=><label key={k}>
+          <input type="checkbox" checked={!!enabled[k]} onChange={e=>{include({...enabled,[k]:e.target.checked});turn(0);}}/>{text}</label>)}</div>
       </aside>
       <div className="print-preview">
         <div className="studio-tools">

@@ -3,7 +3,7 @@
 .room-studio button{font-weight:600;cursor:pointer}
 .room-studio button:hover:not(:disabled){background:#f6e6d8}
 .studio-tools,.room-alerts,.studio-key{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:12px 0}
-.studio-tools label,.studio-side label{display:block;font-size:12px;text-transform:capitalize}
+.studio-tools label,.studio-side label{display:block;font-size:12px}
 .studio-tools :is(input,select):not([type=checkbox]),.studio-side select,.studio-side label>input:not([type=checkbox]){display:block;margin-top:4px}
 .studio-tools input[type=number]{width:84px}
 .studio-layout{display:flex;gap:12px;align-items:flex-start}
@@ -31,13 +31,44 @@
 .print-sheet header,.print-sheet footer{text-align:center;color:#67242c}
 .print-sheet footer{position:absolute;border-top:1px solid #cab9a5;padding-top:.5em}
 .print-sheet .studio-key{margin:0;max-height:none;overflow:visible}
-.print-room svg{height:100%;display:block}
+.print-room{display:flex;align-items:flex-start;justify-content:center}
+.print-room svg{width:100%!important;height:auto;max-height:100%;display:block}
 .cut-card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere;border:1px dashed #b9ac99}
 .cut-card small{color:#836345}
 .studio-print{display:none}
+/* Print settings sidebar: wide enough for full titles, no inner scrolling */
+.room-studio .print-side{flex:0 0 300px;max-height:none;overflow:visible;padding:16px}
+.print-side label{margin-bottom:10px;color:#6c4a3e;font-weight:600}
+.print-side label>input:not([type=checkbox]),.print-side select{width:100%;margin-top:4px;font-weight:400}
+.print-side h3{font:600 16px Georgia,serif;color:#67242f;margin:16px 0 8px}
+.print-checks{display:grid;gap:2px}
+.print-side .print-checks label{display:flex;align-items:center;gap:8px;margin:0;padding:5px 0;font-weight:400;cursor:pointer}
+.print-checks input{accent-color:#792335;margin:0;width:16px;height:16px}
+/* Venue toolbar: labelled groups instead of a loose cluster */
+.studio-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;margin:4px 0 12px}
+.studio-group{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border:1px solid #eadccc;border-radius:12px;background:#fffcf7;min-width:0}
+.studio-group .studio-tools{margin:0}
+.studio-group-title{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9a7c6c}
+.studio-edit{justify-content:flex-end;margin-left:auto;border-color:transparent;background:none;padding-inline:0}
+.room-studio button.studio-primary{background:#721b28;color:#fff;border-color:#721b28}
+.room-studio button.studio-primary:hover:not(:disabled){background:#8f3c40}
+.room-studio button.studio-danger{color:#a3212f;border-color:#e9c3bd;background:#fff8f6}
+.room-studio button.studio-danger:hover:not(:disabled){background:#fbe8e4}
+.studio-tools input[type=range]{width:120px;margin-top:10px}
+.studio-badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:600;margin-right:6px;background:#eef4ea;color:#4e7445}
+.studio-badge[data-level=warn]{background:#fbe8e4;color:#a3212f}
+.studio-key{align-items:center;max-height:none;overflow:visible}
+.studio-legend summary{cursor:pointer;font-weight:600}
+.studio-legend>div{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;max-height:9em;overflow:auto}
+@media(max-width:740px){
+  .studio-edit{margin-left:0}
+  .studio-group{flex:1 1 100%}
+  .room-board svg{min-width:0}
+}
 @media(max-width:910px){
   .studio-layout{flex-direction:column}
   .studio-side,.room-board,.print-preview{width:100%;flex:auto;max-height:55vh}
+  .room-studio .print-side{flex:auto;max-height:none}
   .print-preview{max-height:none}
 }
 @media print {

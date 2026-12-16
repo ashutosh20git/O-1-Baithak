@@ -23,3 +23,22 @@
 .guest-desk i{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:6px}
 .guest-desk .desk-error{color:#9a271d}
 @media(max-width:950px){.guest-desk .desk-person{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}}
+.guest-desk .desk-summary{color:#7a5a4c;background:#faf4ea;border-radius:9px;padding:8px 12px;margin:4px 0 0}
+.guest-desk .desk-open .desk-row{margin:8px 0 0}
+.guest-desk .desk-open p{margin:6px 0}
+.desk-ledger{margin-top:16px}
+.desk-ledger>label{max-width:360px}
+/* Guest list: labelled columns, compact rows, card layout on phones */
+.guest-desk .desk-pager{justify-content:space-between;align-items:center}
+.guest-desk .desk-pages{display:flex;align-items:center;gap:10px;font-size:13px;color:#7a5a4c}
+.guest-desk .desk-pager.bottom{margin-top:16px}
+.guest-desk .desk-person{padding:6px 0;gap:10px}
+.guest-desk .desk-person :is(select,button:not(:first-child)){margin:0;padding:6px 9px;font-size:13px}
+.guest-desk .desk-person button:first-child{padding:4px 0}
+.guest-desk .desk-head{border-bottom:1px solid #e6d3bf;padding:6px 0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9a7c6c}
+@media(max-width:950px){
+  .guest-desk .desk-head{display:none}
+  .guest-desk .desk-person{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 0}
+  .guest-desk .desk-person>button:first-child{grid-column:1/-1}
+  .guest-desk .desk-person :is(select,button:not(:first-child)){padding:6px;font-size:12px}
+}

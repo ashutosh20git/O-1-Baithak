@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { confirmed, seats, solverInput, validate } from './operations.mjs';
 import './social-live.css';
+import {guestTag} from './text.mjs';
 
 const labels = {
   possible_match_elsewhere:'Possible match elsewhere', no_qualifying_match_in_data:'No qualifying match in the data',
@@ -10,7 +11,7 @@ const labels = {
 };
 const number = value => Number.isFinite(value) ? value.toFixed(2) : 'Unknown';
 const split = (text, separator) => [...new Set(text.split(separator).map(x=>x.trim()).filter(Boolean))];
-const guestLabel = g => [g.name, g.family, g.id.slice(0,6)].filter(Boolean).join(' · ');
+const guestLabel = (g, all=[g]) => [g.name, g.family, guestTag(all, g)].filter(Boolean).join(' · ');
 
 function Evidence({items, label}) {
   if (!items?.length) return null;
@@ -37,7 +38,7 @@ function ProfileForm({guest, command, notify, busy}) {
   }
   return <>
     <form onSubmit={save}>
-      <div className="fit-desk-fields">
+      <div className="fit-desk-fields fit-desk-top">
         <label>Interest tags<input value={tags} placeholder="Cricket, jazz, travel" onChange={e=>setTags(e.target.value)}/></label>
         <label>Two to four favourites, one per line
           <textarea rows="4" value={favorites} placeholder={'Film: Dangal\nBook: The Hobbit'} onChange={e=>setFavorites(e.target.value)}/>
@@ -67,21 +68,21 @@ function PairScores({plan, compatibility, analyze, busy}) {
   if(!selected) return null;
   const tags=g=>new Set((g.interests||[]).map(t=>t.trim().toLowerCase()).filter(Boolean));
   const profile=tags(selected);
-  const peers=guests.filter(g=>g.id!==selected.id&&guestLabel(g).toLowerCase().includes(query.trim().toLowerCase()));
+  const peers=guests.filter(g=>g.id!==selected.id&&guestLabel(g,plan.guests).toLowerCase().includes(query.trim().toLowerCase()));
   const scores=compatibility.pairs;
   peers.sort((a,b)=>(scores[b.id]??-1)-(scores[a.id]??-1));
   return <details>
     <summary>Pair compatibility · {selected.name}</summary>
     <div className="fit-desk-fields">
       <label>Compare this guest<select value={selected.id} disabled={!!busy} onChange={e=>analyze(e.target.value)}>
-        {guests.map(g=><option key={g.id} value={g.id}>{guestLabel(g)}</option>)}
+        {guests.map(g=><option key={g.id} value={g.id}>{guestLabel(g,plan.guests)}</option>)}
       </select></label>
       <label>Find another guest<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     </div>
     <p>Scores compare interest tags across all confirmed guests. Unknown means at least one profile has no tags.</p>
     <div className="fit-desk-scroll">
       <table><thead><tr><th>Other guest</th><th>Pair score</th><th>Shared interests</th></tr></thead>
-        <tbody>{peers.map(g=><tr key={g.id}><td>{guestLabel(g)}</td><td>{number(scores[g.id])}</td>
+        <tbody>{peers.map(g=><tr key={g.id}><td>{guestLabel(g,plan.guests)}</td><td>{number(scores[g.id])}</td>
           <td>{[...tags(g)].filter(tag=>profile.has(tag)).join(', ')||'—'}</td></tr>)}</tbody>
       </table>
       {!peers.length&&<p>No other matching guests.</p>}
@@ -167,14 +168,17 @@ function Neighbors({plan, names, edit, request, notify, busy, propose, audit, se
   const swaps=audit?.[mode==='mutual'?'mutualSwaps':'oneSidedSwaps']||[];
   return <section>
     <h2>Who sits next to whom</h2>
-    <p>Set a positive value for a preferred neighbour or a negative value for someone to avoid. The other guest can have a different preference.</p>
+    <p>Choose whether a guest would like to sit near someone or avoid them. The other guest can have a different preference.</p>
     <form className="fit-desk-fields" onSubmit={e=>{e.preventDefault();save(from,to,Number(value));}}>
       <label>Guest<select required value={from} onChange={e=>{setFrom(e.target.value);setTo('');}}>
-        <option value="">Choose a guest</option>{guests.map(g=><option value={g.id} key={g.id}>{guestLabel(g)}</option>)}</select></label>
+        <option value="">Choose a guest</option>{guests.map(g=><option value={g.id} key={g.id}>{guestLabel(g,plan.guests)}</option>)}</select></label>
       <label>Neighbour<select required value={to} onChange={e=>setTo(e.target.value)}>
-        <option value="">Choose a neighbour</option>{guests.filter(g=>g.id!==from).map(g=><option value={g.id} key={g.id}>{guestLabel(g)}</option>)}</select></label>
-      <label>Value<input required type="number" value={value} step="any" onChange={e=>setValue(e.target.value)}/></label>
-      <button disabled={busy}>Save preference</button>
+        <option value="">Choose a neighbour</option>{guests.filter(g=>g.id!==from).map(g=><option value={g.id} key={g.id}>{guestLabel(g,plan.guests)}</option>)}</select></label>
+      <label>Preference<select required value={String(value)} onChange={e=>setValue(e.target.value)}>
+        {[['3','Strongly prefer · +3'],['1','Prefer · +1'],['-1','Avoid · −1'],['-3','Strongly avoid · −3']]
+          .concat([['3','1','-1','-3'].includes(String(value))?[]:[[String(value),'Custom · '+value]]].flat())
+          .map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+      <button className="fit-desk-primary" disabled={busy}>Save preference</button>
     </form>
     <div className="fit-desk-scroll">{prefs.map(p=><div className="fit-desk-row" key={p.guestId+'-'+p.neighborGuestId}>
       <span>{name(p.guestId)} → {name(p.neighborGuestId)} · {p.value}</span>
@@ -213,7 +217,7 @@ export default function SocialDesk(props) {
       {plan.practice && <p className="fit-desk-note">These are sample interests for the practice wedding.</p>}
       {!guest ? <button onClick={()=>navigate('Guests')}>Add your guests</button> : <>
         <label>Guest<select value={guest.id} onChange={e=>setId(e.target.value)}>
-          {plan.guests.map(g=><option key={g.id} value={g.id}>{guestLabel(g)}</option>)}
+          {plan.guests.map(g=><option key={g.id} value={g.id}>{guestLabel(g,plan.guests)}</option>)}
         </select></label>
         <ProfileForm key={guest.id+'-'+plan.revision} guest={guest} command={command} notify={notify} busy={busy}/>
       </>}

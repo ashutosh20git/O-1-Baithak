@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { confirmed, solverInput, table } from './operations.mjs';
 import './social-live.css';
+import {guestTag,count} from './text.mjs';
 
 function Options({results, plan, propose, busy}) {
   if(!results) return null;
@@ -24,7 +25,7 @@ function Options({results, plan, propose, busy}) {
           <strong>{label}</strong>
           <small>{result.resources}</small>
           {result.assignments ? <>
-            <small>{result.tableMoves} table moves · {result.chairMoves} chair changes · Preference score {result.optimization.after.toFixed(2)}</small>
+            <small>{count(result.tableMoves,'table move')} · {count(result.chairMoves,'chair change')} · Preference score {result.optimization.after.toFixed(2)}</small>
             <small>{result.proof}</small>
           </> : <small>{result.status} · {result.messages?.join(' ')}</small>}
         </div>
@@ -69,14 +70,17 @@ function Replacements({plan, request, notify, propose, busy}) {
     {occupant?.pin ? <p className="fit-desk-note">{occupant.name} is pinned here. Release their pin before proposing a replacement.</p> : <>
       <p>{chair.warm?'Warm':'Warmth unconfirmed'} · {chair.wheelchair?'Wheelchair space':'Standard chair'} · {choices.length} suitable unpinned guests before checking table rules.</p>
       <label>Find candidates by name, role or family<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      <div className="fit-desk-scroll">
+      {(()=>{const shown=choices.filter(g=>selected.includes(g.id) || [g.name,g.role,g.family].join(' ').toLowerCase().includes(query.toLowerCase()));
+        return <div className="live-candidates-head"><strong>{shown.length} {shown.length===1?'candidate':'candidates'}</strong>
+          <span>{selected.length} of 12 selected · scroll the list to see more</span></div>;})()}
+      <div className="fit-desk-scroll live-candidates">
         {choices.filter(g=>selected.includes(g.id) || [g.name,g.role,g.family].join(' ').toLowerCase().includes(query.toLowerCase())).map(g=>{
           const checked=selected.includes(g.id);
           const rules=plan.rules.filter(r=>r.guests?.includes(g.id)||r.type==='role'&&r.role===g.role);
           return <label className="fit-desk-choice" key={g.id}>
             <input type="checkbox" checked={checked} disabled={busy || !checked && selected.length>=12}
               onChange={()=>{setResults(null);setSelected(checked?selected.filter(id=>id!==g.id):[...selected,g.id]);}}/>
-            <span>{[g.name,g.role,g.family,g.id.slice(0,6)].filter(Boolean).join(' · ')}
+            <span>{[g.name,g.role,g.family,guestTag(plan.guests,g)].filter(Boolean).join(' · ')}
               <small>{rules.map(r=>(r.mandatory===false?'Preference · ':'Required · ')+(r.text||r.type)).join(' / ')||'No individual table rules'}</small>
             </span>
           </label>;

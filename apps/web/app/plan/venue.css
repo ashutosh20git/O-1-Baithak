@@ -83,3 +83,5 @@
   .map-card span { font-size:21px }
   .map-card svg { height:125px }
 }
+.reply-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:4px 16px; margin:8px 0 0; padding-left:18px; color:inherit }
+.reply-list li { overflow-wrap:anywhere }

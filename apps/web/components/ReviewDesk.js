@@ -182,10 +182,14 @@ export default function ReviewDesk({plan,preview,issues,accept,reject,command,na
         <button className="fit-desk-primary" disabled={busy} onClick={()=>command('auto_arrange',{})}>Try a repair</button>
       </div>}
       <div className="fit-desk-scores">{summary.map(([label,count])=><div key={label}>{label}<b>{count}</b></div>)}</div>
-      {result && <p>{result.status==='optimal'?'Minimum movement proven':'Feasible candidate'}{result.seconds!=null?' · '+result.seconds+' s':''}
+      {result && <p className="review-verdict">{result.status==='optimal'
+        ?'This is the smallest set of moves that satisfies every rule.'
+        :'This arrangement satisfies every rule, but a version with fewer moves may exist.'}</p>}
+      {result && <details className="review-technical"><summary>Technical details</summary>
+        <p>{result.status==='optimal'?'Minimum movement proven':'Feasible candidate'}{result.seconds!=null?' · solved in '+result.seconds+' s':''}
         {result.optimization?.profileCoverage!=null?' · Interest coverage '+Math.round(100*result.optimization.profileCoverage)+'%':''}
         {result.tableMoveLowerBound!=null?' · Table move lower bound '+result.tableMoveLowerBound:''}
-        <small>{result.proof}</small><small>{result.resources}</small></p>}
+        <small>{result.proof}</small><small>{result.resources}</small></p></details>}
       <Tradeoffs result={result} plan={next}/>
       <div className="fit-desk-actions">
         {preview && <>

@@ -18,6 +18,7 @@ import {chartDocument,exportChart} from './print-model.mjs';
 import {blank,uid,practice,assertStructure,validate,requireThat,confirmed,solverInput} from './operations.mjs';
 import {proposal,revise,decide,openWorkspace} from './revisions.mjs';
 import {lockedReason,checkArgs,checkRule,readCommand,solves,mutate,destructive} from './commands.mjs';
+import {count} from './text.mjs';
 import './workspace.css';
 
 const tabs=['Events','Assistant','Guests','Venue','Rules','Review','Social','Live','Print','Sharing','History','Actions'];
@@ -46,6 +47,11 @@ function migrate() {
 
 export default function Planner({initial='Events'}) {
   const [tab,navigate]=useState(initial), [plan,setPlan]=useState(null);
+  const tabBar=useRef(null);
+  useEffect(()=>{
+    const bar=tabBar.current, active=bar?.querySelector('[aria-current]');
+    if(active)bar.scrollTo({left:active.offsetLeft-(bar.clientWidth-active.offsetWidth)/2,behavior:'smooth'});
+  },[tab,!!plan]);
   const [events,setEvents]=useState([]), [checkpoints,setPoints]=useState([]);
   const [busy,setBusy]=useState(''), [notice,notify]=useState(''), [status,setStatus]=useState('Local draft');
   const [preview,setPreview]=useState(null), [failure,setFailure]=useState(null);
@@ -259,7 +265,7 @@ export default function Planner({initial='Events'}) {
           edit(p=>{p.pendingQuestion=args.question;p.organizerQuestion=true;p.requirementsResolved=false;
             p.chat.turns.push({role:'assistant',text:args.question});},args.question,'Assistant');
           navigate('Assistant');break;
-        case 'wrap_up':return confirmed(plan).length+' confirmed · '+Object.keys(plan.assignments).length+' seated · '+issues.length+' issues.';
+        case 'wrap_up':return confirmed(plan).length+' confirmed · '+Object.keys(plan.assignments).length+' seated · '+count(issues.length,'issue')+'.';
         case 'export_chart':
           if(['pdf','print'].includes(args.format))navigate('Print');
           else exportChart(plan,args.format);
@@ -312,18 +318,19 @@ export default function Planner({initial='Events'}) {
       <button className="sb-event" onClick={()=>navigate('Events')}>{plan.name}<small>{current} r{plan.revision} · {status} · {saveState}</small></button>
       <AccountButton/>
     </header>
-    <nav className="sb-tabs" aria-label="Wedding workspace">{tabs.map(t=><button key={t}
-      aria-current={tab===t?'page':undefined} onClick={()=>navigate(t)}>{t}{t==='Review'&&preview?' •':''}</button>)}</nav>
+    <nav className="sb-tabs" ref={tabBar} aria-label="Wedding workspace">{tabs.map(t=><button key={t}
+      aria-current={tab===t?'page':undefined} onClick={()=>navigate(t)}>{t}{t==='Review'&&preview&&<span className="sb-dot" aria-label="Proposal waiting"/>}</button>)}</nav>
     {(notice||busy)&&<div className="sb-notice" role="status">{busy||notice}
       {(!busy||operation.current)&&<button aria-label={busy?'Cancel request':'Dismiss'} onClick={()=>busy?cancel():notify('')}>{busy?'Cancel':'×'}</button>}</div>}
     <div className={tab==='Assistant'?'sb-chat':'sb-body'}>
       {tab!=='Assistant'&&<div className="sb-title">
-        <div><small>{plan.practice?'PRACTICE · ':''}{confirmed(plan).length} confirmed · {Object.keys(plan.assignments).length} seated · {issues.length} issues</small>
+        <div><small>{plan.practice?'PRACTICE · ':''}{confirmed(plan).length} confirmed · {Object.keys(plan.assignments).length} seated · {count(issues.length,'issue')}</small>
           <h1>{tab==='Events'?'Wedding overview':tab}</h1></div>
         <div className="planner-actions">
+          {tab!=='Venue'&&<>
           <button className="planner-secondary" disabled={!state.undo} onClick={()=>command('undo')}>Undo</button>
-          <button className="planner-secondary" disabled={!state.redo} onClick={()=>command('redo')}>Redo</button>
-          {preview?<button className="planner-primary" onClick={()=>navigate('Review')}>Review changes</button>:
+          <button className="planner-secondary" disabled={!state.redo} onClick={()=>command('redo')}>Redo</button></>}
+          {preview?tab!=='Review'&&<button className="planner-primary" onClick={()=>navigate('Review')}>Review changes</button>:
             <button className="planner-primary" title={locked} disabled={!!locked} onClick={()=>command('auto_arrange')}>{plan.approvedSnapshot?'Repair seating':'Arrange seating'}</button>}
         </div>
       </div>}
@@ -350,12 +357,16 @@ function History({plan,checkpoints,command}) {
     <h2>Checkpoints on this device</h2>
     <form className="planner-actions" onSubmit={e=>{
       e.preventDefault();command('save_checkpoint',{name:e.target.elements.namedItem('label').value.trim()});e.target.reset();
-    }}><label>Name<input name="label" required maxLength={80}/></label><button className="planner-primary">Save checkpoint</button></form>
+    }}><label>Name<input name="label" required maxLength={80} placeholder="e.g. Before family changes"/></label><button className="planner-primary">Save checkpoint</button></form>
     {checkpoints.map(c=><div className="planner-line" key={c.name}>{c.name} · r{c.plan.revision}
       <button className="planner-secondary" onClick={()=>command('restore_checkpoint',{name:c.name})}>Restore</button></div>)}
-    <button className="planner-secondary" onClick={()=>command('reset_chart')}>Reset seating chart</button>
+    {!checkpoints.length&&<p className="muted">No checkpoints yet. Save one before a big change so you can return to it.</p>}
+    <div className="history-danger">
+      <div><strong>Reset seating chart</strong><small>Clears the current arrangement. Save a checkpoint first if you may want it back.</small></div>
+      <button className="planner-secondary danger" onClick={()=>command('reset_chart')}>Reset</button>
+    </div>
   </section><section className="planner-panel"><h2>Activity</h2>
     <div className="planner-scroll">{[...plan.activity].reverse().map(a=><div className="planner-line" key={a.revision}>
-      <span>r{a.revision} · {a.actor} · {a.label}<small>{new Date(a.at).toLocaleString()}</small></span></div>)}</div>
+      <span>r{a.revision} · {a.actor} · {a.label}<small>{new Date(a.at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</small></span></div>)}</div>
   </section></div>;
 }

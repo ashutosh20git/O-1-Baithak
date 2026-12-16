@@ -101,8 +101,17 @@ export default function SharePanel({ plan, preview, onOpen, onStatus }) {
     return () => clearTimeout(timer);
   }, [plan, preview, shared, busy, error]);
 
-  if (!signed) return <section className="planner-panel"><h2>Local draft</h2>
-    <p>Keep planning here. Sign in on the hosted planner to share events with family and venue staff.</p></section>;
+  if (!signed) return <section className="planner-panel share-empty">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+    <h2>This event is saved on this device only</h2>
+    <p>Keep planning here. To work on it with family or venue staff, sign in on the hosted planner. Shared events let you:</p>
+    <ul>
+      <li>Invite family members to view or suggest changes</li>
+      <li>Give venue staff a read-only seating chart on the day</li>
+      <li>Keep a backup of each saved version</li>
+    </ul>
+    <p className="muted">Until then, use Print to export a PDF, staff CSV or table list.</p>
+  </section>;
 
   return <section className="planner-panel">
     <h2>{shared ? describe(shared) : 'Share an event'}</h2>

@@ -5,6 +5,7 @@ import { MAX_CHAIRS, MAX_TABLES } from '@baithak/config/limits';
 import VenueMap from './VenueMap';
 import { venueModel, warnings, shapes, objects, dimensions, attendance, fitKey, isZone, chairsInZone } from './venue-model.mjs';
 import './studio.css';
+import { count } from './text.mjs';
 
 const uid = () => crypto.randomUUID();
 const newChair = i=>({id:uid(),label:String(i+1),warm:false,wheelchair:false});
@@ -167,27 +168,37 @@ export default function FloorPlan({plan,edit,command,selectedId,violations=[],so
       e.preventDefault();command(e.shiftKey?'redo':'undo');
     }
   }}>
-    <div className="studio-tools">
-      {['Width','Length'].map((label,i)=><Field key={label} label={label+' (m)'} min={4} value={i?height:width}
-        change={v=>edit(d=>{d.venue={...d.venue,[i?'heightMetres':'widthMetres']:v};})}/>)}
-      <label>Seat colours<select value={mode} onChange={e=>setMode(e.target.value)}>{options({group:'Group',attendance:'Attendance',fit:'Social fit'})}</select></label>
-      <label>Zoom<input type="range" min="1" max="8" step=".25" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label>
-      <button onClick={()=>collapse(!hide)}>{hide?'Show':'Hide'} sidebar</button>
-      <button onClick={()=>command('undo')}>Undo</button><button onClick={()=>command('redo')}>Redo</button>
+    <div className="studio-toolbar">
+      <div className="studio-group"><span className="studio-group-title">Room size</span>
+        <div className="studio-tools">
+          {['Width','Length'].map((label,i)=><Field key={label} label={label+' (m)'} min={4} value={i?height:width}
+            change={v=>edit(d=>{d.venue={...d.venue,[i?'heightMetres':'widthMetres']:v};})}/>)}
+        </div></div>
+      <form className="studio-group" onSubmit={add}><span className="studio-group-title">Add tables</span>
+        <div className="studio-tools">
+          <label>Type<select name="kind">{options({...shapes,...objects})}</select></label>
+          <label>Tables in row<input type="number" name="count" min="1" max={MAX_TABLES} required defaultValue="1"/></label>
+          <label>Seats each<input type="number" name="size" min="1" max="30" required defaultValue="8"/></label>
+          <button className="studio-primary">Add to room</button>
+        </div></form>
+      <div className="studio-group"><span className="studio-group-title">View</span>
+        <div className="studio-tools">
+          <label>Seat colours<select value={mode} onChange={e=>setMode(e.target.value)}>{options({group:'Group',attendance:'Attendance',fit:'Social fit'})}</select></label>
+          <label>Zoom<input type="range" min="1" max="8" step=".25" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label>
+          <button onClick={()=>collapse(!hide)}>{hide?'Show':'Hide'} sidebar</button>
+        </div></div>
+      <div className="studio-group studio-edit">
+        <div className="studio-tools">
+          <button onClick={()=>command('undo')}>Undo</button><button onClick={()=>command('redo')}>Redo</button>
+          <button type="button" className="studio-danger" onClick={()=>{if(window.confirm('Clear draft assignments?'))command('clear_seating');}}>Clear seating</button>
+        </div></div>
     </div>
-    <form className="studio-tools" onSubmit={add}>
-      <label>Add to room<select name="kind">{options({...shapes,...objects})}</select></label>
-      <label>Tables in row<input type="number" name="count" min="1" max={MAX_TABLES} required defaultValue="1"/></label>
-      <label>Seats each<input type="number" name="size" min="1" max="30" required defaultValue="8"/></label>
-      <button>Add to room</button>
-      <button type="button" onClick={()=>{if(window.confirm('Clear draft assignments?'))command('clear_seating');}}>Clear seating</button>
-    </form>
     <details><summary>Controls and shortcuts</summary>
       <p>Drag a guest to a chair or select a guest and press Enter on a chair. Drop a seated guest on the waiting list to unseat. Drag onto another guest to swap. Press P on a chair to toggle its pin. Arrow keys move a table or object by 25 cm, or a chair by 5 cm along its table’s axes. Escape cancels guest selection. Ctrl+Z undoes, Ctrl+Shift+Z redoes.</p>
       <label><input type="checkbox" checked={still} onChange={e=>reduce(e.target.checked)}/> Reduce motion</label>
     </details>
     <div className="room-alerts">
-      <details><summary><meter value={issues.length} max={Math.max(tables.length,issues.length,1)}/> {issues.length} warnings · Red lines link conflicting guests</summary>
+      <details><summary><span className="studio-badge" data-level={issues.length?'warn':'ok'}>{count(issues.length,'warning')}</span> Red lines link conflicting guests</summary>
         {issues.map((v,i)=><button key={i} onClick={()=>jump(v.tableId||v.guests?.[0]||'')}>{v.message}</button>)}
       </details>
       <span role="status">{message || (target ? target.tableId && target.label+' · '+(target.guest?.name||'Open chair') : '')}</span>
@@ -236,8 +247,8 @@ export default function FloorPlan({plan,edit,command,selectedId,violations=[],so
                 <button disabled={chair.localXMetres==null&&chair.localYMetres==null}
                   onClick={()=>changeChair(chair,{localXMetres:null,localYMetres:null})}>Reset position</button>
               </div>
-              {['warm','draughty','wheelchair'].map(key=><label key={key}><input type="checkbox" checked={!!chair[key]} onChange={e=>changeChair(chair,{[key]:e.target.checked,
-                ...(key==='warm'&&e.target.checked?{draughty:false}:key==='draughty'&&e.target.checked?{warm:false}:{})})}/>{key}</label>)}
+              {[['warm','Warm'],['draughty','Draughty'],['wheelchair','Wheelchair space']].map(([key,name])=><label key={key}><input type="checkbox" checked={!!chair[key]} onChange={e=>changeChair(chair,{[key]:e.target.checked,
+                ...(key==='warm'&&e.target.checked?{draughty:false}:key==='draughty'&&e.target.checked?{warm:false}:{})})}/>{name}</label>)}
               <button disabled={item.chairs.length===1} onClick={()=>remove(chair)}>Remove chair</button>
               {selected && <>
                 <p>{selected.name} · {selected.family} · {selected.attendance || (selected.present?'Present':'Expected')}</p>
@@ -261,8 +272,10 @@ export default function FloorPlan({plan,edit,command,selectedId,violations=[],so
         </details>
       </aside>}
     </div>
-    <div className="studio-key">1 m grid · ⚑ pinned · ♿ accessible · {mode==='fit'?'Dashed outline indicates a weak match. ':''}
-      {colours.map(([label,color])=><span key={label}><i style={{background:color}}/>{label}</span>)}
+    <div className="studio-key">1 m grid · ⚑ pinned · ♿ accessible{mode==='fit'?' · Dashed outline indicates a weak match.':''}
+      {colours.length>8?<details className="studio-legend"><summary>{mode==='group'?'Party':'Seat'} colours · {colours.length}</summary>
+        <div>{colours.map(([label,color])=><span key={label}><i style={{background:color}}/>{label}</span>)}</div></details>:
+        colours.map(([label,color])=><span key={label}><i style={{background:color}}/>{label}</span>)}
     </div>
   </section>;
 }

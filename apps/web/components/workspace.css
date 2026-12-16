@@ -6,7 +6,8 @@
 .sb-event{text-align:left;margin-right:auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sb-event small{display:block;color:#eddac9;font-weight:400;overflow:hidden;text-overflow:ellipsis}
 .sb-tabs{display:flex;align-items:stretch;flex:none;overflow:auto;background:#fffdf9;border-bottom:1px solid #dfd1c5;padding:0 clamp(6px,3vw,40px);scrollbar-width:thin}
-.sb-tabs button{flex:1;padding:13px 14px;border-bottom:3px solid transparent;color:#6b5048;font-size:13px;font-weight:600}
+.sb-tabs button{flex:1;padding:13px 14px;border-bottom:3px solid transparent;color:#6b5048;font-size:13px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.sb-dot{width:7px;height:7px;border-radius:50%;background:#b2453c;flex:none}
 .sb-tabs button:hover,.sb-tabs button[aria-current]{color:#7d1930;background:#fbf0e8;border-color:#9f5244}
 .sb-notice{padding:9px 4%;background:#ffedcf;display:flex;align-items:center;justify-content:space-between;gap:14px;color:#58202a;overflow-wrap:anywhere;position:sticky;top:0;z-index:8}
 .sb-notice button{font-weight:700;min-width:38px;min-height:30px}
@@ -26,18 +27,46 @@
 .chat-tools{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;background:#fff9f0}
 .chat-tools:not(:empty){padding:8px}
 .chat-tools details{max-height:140px;overflow:auto}
-.sb-chat .composer{margin-bottom:12px}
+.sb-chat .composer{margin-bottom:28px}
 .sb-shell .reply p{white-space:pre-line}
+/* Disabled primary buttons read as unavailable, not as a lighter primary */
+.sb-shell :is(.planner-primary,.desk-primary,.fit-desk-primary,.event-main,.wine-button):disabled,
+.sb-shell .fit-desk button.fit-desk-primary:disabled{background:#eee7df!important;color:#9d8c80!important;border-color:#e3d9ce!important;opacity:1;cursor:not-allowed}
+.sb-shell .planner-secondary:disabled{opacity:1;color:#b3a398;border-color:#ece4da;background:#fbf8f3}
 @media(max-width:740px){
+.sb-tabs{padding:0;scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);scrollbar-width:none}
+.sb-tabs::-webkit-scrollbar{display:none}
+.sb-tabs button{flex:none;padding:11px 13px;scroll-snap-align:center}
+.sb-tabs button:last-child{margin-right:36px}
 .sb-two{display:block}
 .sb-banner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding-block:8px}
 .sb-banner .wordmark{font-size:18px}
 .sb-banner .account-action{grid-column:2;grid-row:1}
 .sb-event{grid-column:1/-1;padding:0;font-size:12px;max-width:100%}
 .sb-event small{display:inline;padding-left:8px}
-.sb-tabs button{padding:10px}
 .sb-title .planner-actions{gap:5px}
 .sb-title .planner-actions button{padding:8px 10px;font-size:12px}
 .sb-body{padding-top:12px}
 }
 @media(prefers-reduced-motion:reduce){.sb-shell *{animation:none!important;transition:none!important}}
+/* Sharing empty state */
+.share-empty{text-align:center;max-width:620px;margin:0 auto;padding:clamp(24px,4vw,44px)!important}
+.share-empty svg{width:42px;height:42px;fill:none;stroke:#9f5244;stroke-width:1.6;stroke-linecap:round}
+.share-empty h2{margin-top:10px}
+.share-empty ul{text-align:left;display:inline-block;margin:4px auto 12px;padding-left:20px;color:#6b5048}
+.share-empty li{margin:4px 0}
+/* History */
+.history-danger{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:22px;padding:14px;border:1px solid #f0d3cd;border-radius:10px;background:#fff8f6}
+.history-danger small{display:block;color:#8a6a5e;font-size:12px}
+.sb-shell .planner-secondary.danger{color:#a3212f;border-color:#e9c3bd}
+.sb-shell .planner-secondary.danger:hover{background:#fbe8e4}
+/* Actions */
+.action-list .planner-line{flex-wrap:wrap;min-width:0}
+.action-list .planner-line>*{min-width:0;overflow-wrap:anywhere}
+.action-list .planner-line[aria-current]{background:#fbf0e8;margin-inline:-8px;padding-inline:8px;border-radius:8px}
+.action-list .planner-link-button{text-align:left;display:grid;gap:2px}
+.action-list code{font:400 11px ui-monospace,monospace;color:#a18f82}
+.action-list [data-locked]{color:#a06a4f;font-size:11px;text-align:right;flex:1 1 140px}
+.action-args{margin:10px 0}
+.action-args summary{cursor:pointer;font-weight:600;color:#825643;font-size:13px}
+.action-args textarea{width:100%;margin-top:8px;font:12px ui-monospace,monospace}
