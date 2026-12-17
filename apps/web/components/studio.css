@@ -13,7 +13,9 @@
 .room-board{flex:1;overflow:auto;max-height:70vh;min-width:0;background:#fcf8ef;border:1px solid #e9d9c8;border-radius:12px}
 .room-board svg{display:block;min-width:650px}
 .room-object{cursor:grab;touch-action:none;user-select:none}
-.room-object:focus{outline:2px solid #126c7c}
+.room-object:focus{outline:none}
+/* Outlines on SVG groups scale with the plan's metre units, so ring the shape itself instead. */
+.room-object:focus-visible>rect,.room-object:focus-visible>circle:first-of-type{stroke:#126c7c;stroke-width:.14}
 .room-object text{pointer-events:none}
 .room-alerts{color:#992527}
 .room-alerts details[open]{max-height:200px;overflow:auto}
