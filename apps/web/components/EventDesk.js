@@ -159,7 +159,7 @@ export default function EventDesk(props) {
         }}><div className="event-fields"><Details plan={plan}/></div><button>Save details</button></form>
       </details>
     </section>
-    {Object.values(plan.assignments||{}).some(Boolean)&&<HallLauncher plan={plan}/>}
+    {Object.values(plan.assignments||{}).some(Boolean)&&<HallLauncher plan={plan} checkpoints={props.checkpoints}/>}
     <WeddingFunctions {...props}/>
     <div className="event-pair"><Countdown {...props}/><AfterEvent {...props}/></div>
     <div className="event-stats">{[['Total guests',plan.guests.length],['Expected',totals.confirmed],['Present',totals.present],['Pending',totals.pending],

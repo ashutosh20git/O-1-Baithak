@@ -160,6 +160,12 @@ test('portal snapshot hides private data and inbox replies update each function'
   assert.equal(hall.tables[0].chairs.filter(c => c.taken).length, 3);
   assert.ok(!JSON.stringify(hall).includes('Dadi') && !JSON.stringify(hall).includes('g0'));
   assert.equal(s.guests[1].functions[p.id].chairId, 'A1');
+  // Family seats: Neha sees Dadi and Kabir, never the Mehtas or Om.
+  const kin = s.guests[1].functions[p.id].family;
+  assert.deepEqual(kin.map(k => k.name), ['Dadi', 'Kabir']);
+  assert.deepEqual(kin[0], { name: 'Dadi', table: 'Table A', chair: '1', chairId: 'A0' });
+  assert.ok(!JSON.stringify(s.guests[1]).includes('Ravi') && !JSON.stringify(s.guests[1]).includes('Om'));
+  assert.deepEqual(s.guests[5].functions[p.id].family, []);
   const t = p.guests[4].portalToken;
   const sum = applyInbox(p, [
     { id: 'e1-aaaaaaaa', type: 'rsvp', token: t, functions: { [p.id]: 'declined' }, meal: 'Jain', extra: [{ name: 'Tara', type: 'child' }], at: 'now' },

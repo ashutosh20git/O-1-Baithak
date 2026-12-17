@@ -3,6 +3,7 @@
 // the room's width and y along its length, both measured from the top-left corner.
 import { venueModel, isZone, attendance } from './venue-model.mjs';
 import { mealKind, mealKinds, dinnerWaves, happiness, needs } from './extras.mjs';
+import { validate, seats as seatIndex } from './operations.mjs';
 
 export const colourModes = {
   family: 'Family', side: 'Side', meal: 'Meal', arrival: 'Arrival', wave: 'Dinner wave', happiness: 'Happiness', needs: 'Care needs'
@@ -197,11 +198,17 @@ function clearLine({ grid, cols }, a, b) {
 // Try a comfortable walk behind the chairs first, then squeezing between chair backs,
 // then brushing past the tables themselves in a crowded hall.
 export function walkingRoute(model, to, from = entranceOf(model)) {
+  return routeDetail(model, to, from).path;
+}
+// `room` says how much space the walk has: 'easy' behind chairs, 'tight' between chair backs,
+// 'squeeze' past the tables, or 'none' when no way through was found.
+export function routeDetail(model, to, from = entranceOf(model)) {
+  const rooms = { .55: 'easy', .3: 'tight', .02: 'squeeze' };
   for (const ring of [.55, .3, .02]) {
     const path = routeWith(model, to, from, ring);
-    if (path) return path;
+    if (path) return { path, room: rooms[ring] };
   }
-  return [from, to];
+  return { path: [from, to], room: 'none' };
 }
 
 function routeWith(model, to, from, ring) {
@@ -284,4 +291,275 @@ export function tourPath(model) {
   }
   keys.push(views.stage, { position: [sx, 2, sy + Math.min(6, h / 3)], target: [sx, 1.2, sy] });
   return keys;
+}
+
+// ---------- Editing in the room ----------
+const seatName = (lookup, chairId) => { const s = lookup.get(chairId); return s ? { table: s.t.name, tableId: s.t.id, chair: s.c.label || String(s.position + 1) } : null; };
+const label = x => x ? x.table + ' · chair ' + x.chair : 'the waiting list';
+
+// What would happen if this guest went to this chair. Mirrors the seat and swap commands exactly,
+// so a move the preview allows is a move the planner accepts.
+export function previewMove(plan, guestId, chairId) {
+  const g = plan.guests.find(x => x.id === guestId), lookup = seatIndex(plan), a = plan.assignments || {};
+  const to = seatName(lookup, chairId);
+  if (!g || !to) return { ok: false, blocking: ['Choose a chair in the room.'] };
+  const fromId = a[guestId], from = seatName(lookup, fromId);
+  const other = plan.guests.find(x => x.id !== guestId && a[x.id] === chairId) || null;
+  const base = { guest: { id: g.id, name: g.name }, other: other && { id: other.id, name: other.name }, from, to, moods: [], notes: [] };
+  if (fromId === chairId) return { ...base, ok: false, same: true, blocking: [] };
+  if (g.rsvp !== 'confirmed') return { ...base, ok: false, blocking: [g.name + ' has not confirmed yet.'] };
+  if (g.pin) return { ...base, ok: false, blocking: [g.name + ' is locked to their chair. Unlock them in the 2D plan first.'] };
+  if (other?.pin) return { ...base, ok: false, blocking: [other.name + ' is locked to this chair.'] };
+  const next = { ...a };
+  const swap = !!(other && fromId);
+  if (other) { if (swap) next[other.id] = fromId; else delete next[other.id]; }
+  next[guestId] = chairId;
+  const after = { ...plan, assignments: next };
+  const involved = id => id === guestId || (other && id === other.id);
+  const blocking = validate(after, next, false).filter(v => v.guests.some(involved)).map(v => v.message);
+  // How the tables people leave and join feel before and after.
+  const before = new Map(happiness(plan).map(h => [h.tableId, h])), then = new Map(happiness(after).map(h => [h.tableId, h]));
+  for (const id of new Set([from?.tableId, to.tableId].filter(Boolean))) {
+    const b = before.get(id), n = then.get(id);
+    base.moods.push({ tableId: id, name: (n || b)?.name || to.table, before: b?.score ?? null, after: n?.score ?? null });
+  }
+  const lonely = (id, tableId) => then.get(tableId)?.lonely.includes(id);
+  if (lonely(g.id, to.tableId)) base.notes.push(g.name + ' will not know anyone at ' + to.table + '.');
+  if (swap && lonely(other.id, from.tableId)) base.notes.push(other.name + ' will not know anyone at ' + from.table + '.');
+  if (other && !swap) base.notes.push(other.name + ' goes back to the waiting list.');
+  const loud = loudness({ ...venueModel(after) }, g, chairId);
+  if (loud) base.notes.push(loud);
+  return { ...base, ok: !blocking.length, blocking, command: swap ? 'swap_guests' : 'seat_guest',
+    args: swap ? { guestId, otherGuestId: other.id } : { guestId, chairId },
+    summary: swap ? 'Swap ' + g.name + ' with ' + other.name : 'Move ' + g.name + ' to ' + label(to) };
+}
+
+// Elders, babies and the hard of hearing should not sit beside the speakers.
+const LOUD = 4.5;
+function loudness(model, g, chairId) {
+  if (!(g.elder || g.hearing || g.type === 'infant')) return '';
+  const c = model.seats.get(chairId);
+  const a = c && model.amenities.find(x => !x.hidden && (x.type === 'band' || x.type === 'dj') && Math.hypot(c.x - x.x, c.y - x.y) < LOUD);
+  return a ? g.name + ' sits ' + Math.round(Math.hypot(c.x - a.x, c.y - a.y) * 10) / 10 + ' m from the ' + a.name.toLowerCase() + '.' : '';
+}
+
+// ---------- Problems shown in the room ----------
+// Each problem points at a table, and at guests when it is about particular people.
+// level: high = a rule is broken, medium = someone will be uncomfortable, low = worth a look.
+export function hallProblems(plan, issues = validate(plan)) {
+  const model = venueModel(plan);
+  const seatOf = new Map();
+  for (const c of model.seats.values()) if (c.guest) seatOf.set(c.guest.id, c);
+  const name = id => plan.guests.find(g => g.id === id)?.name || 'A guest';
+  const list = [], elsewhere = [];
+  issues.forEach((v, i) => {
+    const tableId = v.tableId && model.tables.some(t => t.id === v.tableId) ? v.tableId : v.guests.map(id => seatOf.get(id)?.tableId).find(Boolean);
+    if (tableId) list.push({ id: 'rule' + i, kind: 'rule', level: 'high', tableId, guestIds: v.guests.filter(id => seatOf.has(id)), message: v.message });
+    else elsewhere.push(v.message);
+  });
+  for (const h of happiness(plan)) {
+    if (h.score < 50) list.push({ id: 'mood' + h.tableId, kind: 'mood', level: 'medium', tableId: h.tableId, guestIds: [], message: h.name + ' feels flat: mood ' + h.score + '/100. ' + h.reasons[0] + '.' });
+    for (const id of h.lonely) list.push({ id: 'lonely' + id, kind: 'lonely', level: 'low', tableId: h.tableId, guestIds: [id], message: name(id) + ' knows nobody at ' + h.name + '.' });
+  }
+  const restrooms = model.amenities.filter(a => !a.hidden && a.type === 'restrooms');
+  for (const c of seatOf.values()) {
+    const g = c.guest;
+    const loud = loudness(model, g, c.id);
+    if (loud) list.push({ id: 'noise' + g.id, kind: 'noise', level: 'medium', tableId: c.tableId, guestIds: [g.id], message: loud + ' It will be loud there.' });
+    if (g.wheelchair || g.walker) {
+      const { room } = routeDetail(model, [c.x, c.y]);
+      if (room === 'squeeze' || room === 'none') list.push({ id: 'access' + g.id, kind: 'access', level: 'high', tableId: c.tableId, guestIds: [g.id],
+        message: room === 'none' ? 'There is no clear way from the entrance to ' + g.name + '’s chair.' : 'The way to ' + g.name + '’s chair squeezes past tables. A ' + (g.wheelchair ? 'wheelchair' : 'walker') + ' may not fit.' });
+      else if (room === 'tight') list.push({ id: 'access' + g.id, kind: 'access', level: 'medium', tableId: c.tableId, guestIds: [g.id],
+        message: 'The way to ' + g.name + '’s chair passes between chair backs. Keep it clear.' });
+    }
+    if (g.nearWashroom && restrooms.length) {
+      const d = Math.min(...restrooms.map(a => Math.hypot(c.x - a.x, c.y - a.y)));
+      if (d > 10) list.push({ id: 'wash' + g.id, kind: 'access', level: 'low', tableId: c.tableId, guestIds: [g.id], message: g.name + ' should be near the restrooms but sits ' + Math.round(d) + ' m away.' });
+    }
+  }
+  const rank = { high: 0, medium: 1, low: 2 }, order = new Map(model.tables.map((t, i) => [t.id, i]));
+  list.sort((a, b) => rank[a.level] - rank[b.level] || order.get(a.tableId) - order.get(b.tableId));
+  return { list, elsewhere };
+}
+
+// The worst problem at each table decides its ring colour.
+export function problemTables(problems) {
+  const rank = { high: 0, medium: 1, low: 2 }, out = new Map();
+  for (const p of problems) {
+    const cur = out.get(p.tableId);
+    if (!cur) out.set(p.tableId, { level: p.level, count: 1 });
+    else { cur.count++; if (rank[p.level] < rank[cur.level]) cur.level = p.level; }
+  }
+  return out;
+}
+
+// ---------- What a guest sees from their chair ----------
+const segDist = ([ax, ay], [bx, by], [px, py]) => {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l));
+  return Math.hypot(ax + dx * t - px, ay + dy * t - py);
+};
+export function seatSight(model, chairId) {
+  const c = model.seats.get(chairId);
+  if (!c) return null;
+  const tb = model.tables.find(t => t.id === c.tableId);
+  const stage = model.amenities.find(a => a.type === 'stage' && !a.hidden);
+  const [fx, fy] = stage ? [stage.x, stage.y] : focusPoint(model);
+  const distance = Math.hypot(fx - c.x, fy - c.y);
+  const crossed = model.tables.filter(t => t.id !== c.tableId && segDist([c.x, c.y], [fx, fy], [t.x, t.y]) < Math.max(t.w, t.h) / 2 + .55);
+  // Chairs face their table; rows face the front.
+  const face = tb.shape === 'row' ? -(tb.rotation || 0) * Math.PI / 180 + Math.PI : Math.atan2(tb.x - c.x, tb.y - c.y);
+  const look = Math.atan2(fx - c.x, fy - c.y);
+  let turn = Math.abs(((look - face) * 180 / Math.PI) % 360);
+  if (turn > 180) turn = 360 - turn;
+  const verdict = !stage ? 'none' : crossed.length === 0 && distance <= 16 ? 'clear' : crossed.length <= 2 && distance <= 22 ? 'partly' : 'poor';
+  const what = stage ? stage.name.toLowerCase() : 'front of the room';
+  const parts = [Math.round(distance) + ' m to the ' + what,
+    crossed.length ? 'looks past ' + crossed.length + (crossed.length === 1 ? ' table' : ' tables') : 'nothing in the way',
+    turn > 120 ? 'has to turn right round' : turn > 60 ? 'turns sideways to see it' : 'faces it'];
+  return { chairId, position: [c.x, 1.15, c.y], target: [fx, stage ? 1.3 : 1, fy], distance, crossed: crossed.map(t => t.id), turn: Math.round(turn), verdict, text: parts.join(' · ') };
+}
+// Guests whose seat is worth checking from their eyes: mobility, sight, hearing and elders.
+export function careSeats(plan) {
+  const model = venueModel(plan), order = new Map(model.tables.map((t, i) => [t.id, i]));
+  return [...model.seats.values()].filter(c => c.guest && (c.guest.wheelchair || c.guest.walker || c.guest.vision || c.guest.hearing || c.guest.elder))
+    .sort((a, b) => order.get(a.tableId) - order.get(b.tableId)).map(c => c.guest.id);
+}
+
+// ---------- Event day ----------
+const minutes = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0); };
+export function liveStatus(plan, now) {
+  const model = venueModel(plan);
+  const gap = plan.waves?.gap || 20;
+  const waves = (plan.waves ? dinnerWaves(plan, plan.waves) : []).map((w, i) => {
+    const start = minutes(w.time), to = start - now;
+    // The coming wave is 'next' from half an hour out, when staff start calling those tables.
+    const state = now >= start + gap ? 'done' : now >= start ? 'now' : to <= 30 ? 'next' : 'later';
+    return { index: i, time: w.time, start, state, minutesTo: to, tables: w.tables.map(t => t.id), count: w.count };
+  });
+  const waveOf = new Map();
+  for (const w of waves) for (const id of w.tables) waveOf.set(id, w);
+  let arrived = 0, expected = 0;
+  const tables = model.tables.map(t => {
+    const people = t.chairs.filter(c => c.guest).map(c => c.guest);
+    const here = people.filter(g => arrivalOf(g) === 'present').length;
+    arrived += here; expected += people.filter(g => arrivalOf(g) === 'expected').length;
+    const w = waveOf.get(t.id);
+    return { id: t.id, name: t.name, seated: people.length, arrived: here, wave: w ? { index: w.index, time: w.time, state: w.state } : null };
+  });
+  const started = arrived > 0;
+  for (const t of tables) t.empty = started && t.seated > 0 && t.arrived === 0;
+  const now_ = waves.filter(w => w.state === 'now'), next = waves.find(w => w.state === 'next' || w.state === 'later');
+  let banner = '';
+  if (waves.length) {
+    const parts = now_.map(w => 'Wave ' + (w.index + 1) + ' is eating now');
+    if (next) parts.push((now_.length ? 'wave ' : 'Wave ') + (next.index + 1) + ' at ' + next.time + (next.minutesTo <= 90 ? ', in ' + next.minutesTo + ' min' : ''));
+    banner = parts.join(' · ') || 'Every dinner wave has been served';
+  }
+  return { waves, tables, arrived, expected, banner, empty: tables.filter(t => t.empty).map(t => t.id) };
+}
+
+// ---------- Directions from the door ----------
+// Turns and landmarks along a walking route, each with how far along the walk it comes.
+// A path point [x, y] grows y towards the back of the room, so a positive cross product is a right turn.
+export function directions(model, path, chairId) {
+  const c = model.seats.get(chairId), tb = c && model.tables.find(t => t.id === c.tableId);
+  const door = model.amenities.find(a => a.type === 'entrance' && !a.hidden);
+  const steps = [{ kind: 'enter', name: door?.name || 'Entrance', at: 0 }];
+  if (path.length < 2) return steps;
+  const along = [0];
+  for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+  const total = along.at(-1);
+  // Corners that change direction by more than 35 degrees, ignoring the last short step to the chair.
+  for (let i = 1; i < path.length - 1; i++) {
+    const [ax, ay] = path[i - 1], [bx, by] = path[i], [cx, cy] = path[i + 1];
+    if (total - along[i] < 1.2) continue;
+    const ux = bx - ax, uy = by - ay, vx = cx - bx, vy = cy - by;
+    const angle = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) * 180 / Math.PI;
+    if (Math.abs(angle) > 35) steps.push({ kind: 'turn', side: angle > 0 ? 'right' : 'left', at: along[i], walk: Math.round(along[i] - (steps.at(-1)?.at || 0)) });
+  }
+  // Landmarks within 3.5 m of the walk, at their closest point.
+  for (const a of model.amenities) {
+    if (a.hidden || isZone(a) || a.type === 'entrance') continue;
+    let best = Infinity, at = 0, side = 'left';
+    for (let i = 1; i < path.length; i++) {
+      const p = path[i - 1], q = path[i], d = segDist(p, q, [a.x, a.y]);
+      const reach = Math.max(a.w, a.h) / 2 + 3.5;
+      if (d < best && d < reach) {
+        const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1;
+        const t = Math.max(0, Math.min(1, ((a.x - p[0]) * dx + (a.y - p[1]) * dy) / (l * l)));
+        best = d; at = along[i - 1] + t * l;
+        side = dx * (a.y - p[1]) - dy * (a.x - p[0]) > 0 ? 'right' : 'left';
+      }
+    }
+    if (best < Infinity && at > .5 && at < total - .5) steps.push({ kind: 'pass', name: a.name, side, at });
+  }
+  steps.sort((a, b) => a.at - b.at);
+  // Where the table is as you reach it.
+  let side = 'ahead';
+  if (tb && path.length >= 2) {
+    const [px, py] = path[path.length - 2], [qx, qy] = path.at(-1), dx = qx - px, dy = qy - py, l = Math.hypot(dx, dy) || 1;
+    const cross = (dx * (tb.y - py) - dy * (tb.x - px)) / l, ahead = (dx * (tb.x - px) + dy * (tb.y - py)) / l;
+    side = Math.abs(cross) < Math.max(.6, ahead * .6) ? 'ahead' : cross > 0 ? 'right' : 'left';
+  }
+  steps.push({ kind: 'arrive', table: tb?.name || '', chair: c?.label || '', side, at: total });
+  return steps;
+}
+const sides = { left: 'on your left', right: 'on your right', ahead: 'straight ahead' };
+export function stepText(step) {
+  if (step.kind === 'enter') return 'Come in through the ' + step.name.toLowerCase();
+  if (step.kind === 'turn') return (step.walk > 1 ? 'After about ' + step.walk + ' m, turn ' : 'Turn ') + step.side;
+  if (step.kind === 'pass') return 'Pass the ' + step.name.toLowerCase() + ' ' + sides[step.side];
+  return step.table + ' is ' + sides[step.side] + ' · chair ' + step.chair;
+}
+
+// ---------- Decor preview ----------
+export const decorOptions = {
+  cloth: { ivory: ['Ivory', '#fffaf0'], blush: ['Blush pink', '#f6d3da'], marigold: ['Marigold', '#f4c162'], royal: ['Royal blue', '#36559c'], emerald: ['Emerald', '#2c7a58'], maroon: ['Maroon', '#7a1f2e'] },
+  centre: { flowers: 'Flower ball', candles: 'Candles', tall: 'Tall arrangement', none: 'Nothing' },
+  light: { day: 'Daylight', evening: 'Evening', fairy: 'Fairy lights' },
+  floor: { carpet: 'Carpet', marble: 'Marble', wood: 'Wooden floor' }
+};
+export const defaultDecor = { cloth: 'ivory', centre: 'flowers', light: 'day', floor: 'carpet' };
+export function decorOf(venue) {
+  const d = venue?.decor || {}, out = { ...defaultDecor };
+  for (const k of Object.keys(defaultDecor)) if (d[k] in decorOptions[k]) out[k] = d[k];
+  return out;
+}
+
+// ---------- Comparing two seating versions ----------
+const averageMood = p => { const h = happiness(p), n = h.reduce((s, x) => s + x.size, 0); return n ? Math.round(h.reduce((s, x) => s + x.score * x.size, 0) / n) : null; };
+export function compareLayouts(now, other) {
+  const A = now.assignments || {}, B = other.assignments || {}, la = seatIndex(now), lb = seatIndex(other);
+  const names = new Map([...other.guests, ...now.guests].map(g => [g.id, g.name]));
+  const moved = [...new Set([...Object.keys(A), ...Object.keys(B)])]
+    .filter(id => names.has(id) && A[id] !== B[id])
+    .map(id => ({ id, name: names.get(id), now: label(seatName(la, A[id])), then: label(seatName(lb, B[id])) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const shape = p => new Map(p.tables.map(t => [t.id, [t.xMetres, t.yMetres, t.rotation || 0, t.chairs.length].join()]));
+  const sa = shape(now), sb = shape(other);
+  const tablesChanged = [...new Set([...sa.keys(), ...sb.keys()])].filter(id => sa.get(id) !== sb.get(id)).length;
+  return { moved, movedIds: moved.map(m => m.id), mood: [averageMood(now), averageMood(other)], issues: [validate(now).length, validate(other).length],
+    seated: [Object.values(A).filter(Boolean).length, Object.values(B).filter(Boolean).length], tablesChanged };
+}
+
+// ---------- Print pack ----------
+// Table cards for the staff and a sheet for the caterer, from the same seating as the room.
+export function printPack(plan) {
+  const model = venueModel(plan);
+  const waves = plan.waves ? dinnerWaves(plan, plan.waves) : [];
+  const waveOf = new Map();
+  waves.forEach((w, i) => w.tables.forEach(t => waveOf.set(t.id, { number: i + 1, time: w.time })));
+  const totals = {};
+  const tables = model.tables.map(t => {
+    const guests = t.chairs.filter(c => c.guest).map(c => ({ chair: c.label, name: c.guest.name, meal: mealKinds[mealKind(c.guest)],
+      child: ['child', 'infant'].includes(c.guest.type), needs: needsOf(c.guest).map(k => needs[k]) }));
+    const meals = {};
+    for (const g of guests) { meals[g.meal] = (meals[g.meal] || 0) + 1; totals[g.meal] = (totals[g.meal] || 0) + 1; }
+    return { id: t.id, name: t.name, seats: t.chairs.length, wave: waveOf.get(t.id) || null, guests,
+      meals: Object.entries(meals).sort((a, b) => b[1] - a[1]), children: guests.filter(g => g.child).length, needs: guests.filter(g => g.needs.length).length };
+  });
+  return { tables, totals: Object.entries(totals).sort((a, b) => b[1] - a[1]), guests: tables.reduce((n, t) => n + t.guests.length, 0),
+    waves: waves.map((w, i) => ({ number: i + 1, time: w.time, count: w.count, tables: w.tables.map(t => t.name) })) };
 }

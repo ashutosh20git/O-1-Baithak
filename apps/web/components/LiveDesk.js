@@ -152,8 +152,8 @@ export default function LiveDesk(props) {
   const blocked=plan.pendingQuestion || plan.requirementsResolved===false || plan.importIssues?.length;
   const checkIn=id=>props.command('update_guest',{guestId:id,changes:{attendance:'present'}});
   return <div className="fit-desk ft">
-    <div className="ft-wide"><HallLauncher plan={plan} mode="arrival" checkIn={checkIn} heading="Arrivals in 3D"
-      text="Green guests have arrived. Tap anyone to see their seat, route and check them in."/></div>
+    <div className="ft-wide"><HallLauncher plan={plan} mode="arrival" checkIn={checkIn} live heading="Event day in 3D"
+      text="Green guests have arrived. See which tables are eating now, which are still empty, and guide a late guest to their chair."/></div>
     <CheckIn {...props}/>
     <WalkIns {...props}/>
     <HelpList {...props}/>

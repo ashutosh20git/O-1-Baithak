@@ -172,6 +172,12 @@ export function mutate(p,name,args){
       break;
     case 'update_venue': case 'update_venue_dimensions':
       Object.assign(p.venue,fields(args.changes||args,'name type widthMetres heightMetres'));
+      // Decor for the 3D preview: a few named choices, nothing else.
+      if((args.changes||args).decor!==undefined){
+        const d=(args.changes||args).decor;
+        check(d&&typeof d==='object'&&!Array.isArray(d),'Choose decor options.');
+        p.venue.decor=Object.fromEntries(Object.entries(d).filter(([k,v])=>['cloth','centre','light','floor'].includes(k)&&typeof v==='string'&&/^[a-z]{1,20}$/.test(v)));
+      }
       for(const v of [p.venue.widthMetres,p.venue.heightMetres])check(Number.isFinite(v)&&v>0&&v<=1000,'Check room dimensions.');
       break;
     case 'apply_constraint':case 'add_constraint':{
