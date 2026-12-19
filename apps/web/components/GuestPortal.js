@@ -9,13 +9,26 @@ import { createPortal } from 'react-dom';
 const Hall = dynamic(() => import('./Hall3D'), { ssr: false });
 
 // Build a plan the hall can draw: furniture, unnamed figures in taken chairs, and this guest.
+// Everyone else is an unnamed figure, except the guest's own family, who are named where they sit.
 function hallPlan(fn, me) {
-  const guests = [], assignments = {};
+  const guests = [], assignments = {}, kin = new Map((fn.family || []).map(f => [f.chairId, f]));
   for (const t of fn.hall.tables) for (const c of t.chairs) if (c.taken && c.id !== fn.chairId) {
-    guests.push({ id: 'x' + c.id, name: '', rsvp: 'confirmed' }); assignments['x' + c.id] = c.id;
+    const id = (kin.has(c.id) ? 'f' : 'x') + c.id;
+    guests.push({ id, name: kin.get(c.id)?.name || '', rsvp: 'confirmed' }); assignments[id] = c.id;
   }
   guests.push({ id: me.id, name: me.name, rsvp: 'confirmed' }); assignments[me.id] = fn.chairId;
-  return { name: fn.fn, venue: { widthMetres: fn.width, heightMetres: fn.height }, tables: fn.hall.tables, amenities: fn.hall.amenities, guests, assignments };
+  return { name: fn.fn, venue: { widthMetres: fn.width, heightMetres: fn.height, decor: fn.hall.decor || undefined },
+    tables: fn.hall.tables, amenities: fn.hall.amenities, guests, assignments };
+}
+// Directions in the guest's language; room features keep the names the planner gave them.
+function stepWords(t, lang) {
+  const side = s => t(s === 'left' ? 'onLeft' : s === 'right' ? 'onRight' : 'ahead');
+  return step => {
+    if (step.kind === 'enter') return t('stepEnter', { name: lang === 'en' ? step.name.toLowerCase() : step.name });
+    if (step.kind === 'turn') return t(step.walk > 1 ? 'stepTurnAfter' : 'stepTurn', { m: step.walk, side: t(step.side === 'left' ? 'turnLeft' : 'turnRight') });
+    if (step.kind === 'pass') return t('stepPass', { name: lang === 'en' ? step.name.toLowerCase() : step.name, side: side(step.side) });
+    return t('stepArrive', { table: step.table, side: side(step.side), chair: step.chair });
+  };
 }
 
 function api(token, path = '') {
@@ -218,7 +231,9 @@ export default function GuestPortal() {
       const fn = data.functions.find(f => f.id === hall);
       if (!fn?.hall) return null;
       return createPortal(<Hall plan={hallPlan(fn, { id: 'me', name: data.guest.name })} title={fn.fn + ' · ' + fn.table} full onClose={() => setHall(null)}
-        guest={{ id: 'me', table: fn.table, chair: fn.chair, chairLabel: t('chair'), follow: t('follow3d') }} />, document.body);
+        guest={{ id: 'me', table: fn.table, chair: fn.chair, chairLabel: t('chair'), follow: t('follow3d'), lang,
+          family: (fn.family || []).map(f => ({ id: 'f' + f.chairId, name: f.name, table: f.table, chair: f.chair })), say: stepWords(t, lang),
+          words: { family: t('family3d'), seeFrom: t('seeFrom'), fromChair: t('fromChair'), drag: t('dragLook'), back: t('back3d'), share: t('sharePic'), save: t('savePic'), close: t('close') } }} />, document.body);
     })()}
   </main>;
 }

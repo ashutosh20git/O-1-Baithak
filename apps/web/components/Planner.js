@@ -186,6 +186,12 @@ export default function Planner({initial='Events'}) {
         const current=rows[0]?.plan||migrate();
         const pending=rows[0]?.pending;
         install(current,false,pending?.base===current?pending:null,!!rows.length);
+        // The home page's "Try the practice wedding" link: reuse a saved practice copy, else make one.
+        if(new URLSearchParams(location.search).has('practice')){
+          window.history.replaceState(window.history.state,'',location.pathname);
+          open(rows.find(r=>r.plan.practice)?.plan||practice());
+          navigate('Venue');
+        }
       }catch{
         if(active){saved('Storage unavailable · temporary session');install(blank(),false);}
       }

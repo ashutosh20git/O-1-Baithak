@@ -22,12 +22,13 @@ export function VenueViews(props) {
       <button aria-pressed={view === '2d'} onClick={() => setView('2d')}>2D floor plan</button>
       <button aria-pressed={view === '3d'} onClick={() => setView('3d')}>3D hall</button>
     </div>
-    {view === '2d' ? <FloorPlan {...props} /> : <Hall plan={props.plan} title={props.plan.name} />}
+    {view === '2d' ? <FloorPlan {...props} />
+      : <Hall plan={props.plan} title={props.plan.name} onCommand={props.command} issues={props.issues} checkpoints={props.checkpoints} />}
   </>;
 }
 
 // A banner that opens the hall full screen, for the Events and Live tabs.
-export function HallLauncher({ plan, mode = 'family', checkIn, heading = 'See your hall in 3D', text }) {
+export function HallLauncher({ plan, mode = 'family', checkIn, live = false, checkpoints, heading = 'See your hall in 3D', text }) {
   const [open, setOpen] = useState(false);
   const seated = seatedCount(plan);
   if (!plan.tables.length) return null;
@@ -38,6 +39,6 @@ export function HallLauncher({ plan, mode = 'family', checkIn, heading = 'See yo
       <button onClick={() => setOpen(true)}>Open 3D hall</button>
     </div>
     {/* Full screen lives at the page root so the tab's own styles never reach it. */}
-    {open && createPortal(<Hall plan={plan} title={plan.name} mode={mode} checkIn={checkIn} full onClose={() => setOpen(false)} />, document.body)}
+    {open && createPortal(<Hall plan={plan} title={plan.name} mode={mode} checkIn={checkIn} live={live} checkpoints={checkpoints} full onClose={() => setOpen(false)} />, document.body)}
   </>;
 }

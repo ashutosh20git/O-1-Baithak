@@ -31,13 +31,20 @@ export function snapshot(plans, lang = 'en') {
   for (const p of plans) {
     const at = seats(p);
     const shown = p.approvedSnapshot ? { ...p, assignments: p.approved } : p;
+    // Where the guest's own family sits, so the 3D view can point them out. Nobody else's seat is shared.
+    const kin = new Map();
+    for (const g of p.guests) {
+      const s = g.family && g.rsvp === 'confirmed' && at.get(shown.assignments[g.id]);
+      if (s) kin.set(g.family, [...(kin.get(g.family) || []), { id: g.id, name: g.name, table: s.t.name, chair: s.c.label, chairId: s.c.id }]);
+    }
     for (const g of p.guests) {
       if (!g.portalToken) continue;
       const row = people.get(g.id) || { token: g.portalToken, id: g.id, name: g.name, family: g.family || '', meal: g.meal || '', functions: {} };
       const s = at.get(shown.assignments[g.id]);
       const mates = s ? occupants(shown, s.t.id).filter(m => m.id !== g.id).map(m => m.name).slice(0, 12) : [];
       row.functions[p.id] = { rsvp: g.rsvp, checkedIn: !!g.present, table: s?.t.name || '', tableId: s?.t.id || '', chair: s?.c.label || '', chairId: s?.c.id || '',
-        mates, dinner: s && p.waves ? waveFor(shown, s.t.id) || '' : '' };
+        mates, dinner: s && p.waves ? waveFor(shown, s.t.id) || '' : '',
+        family: (kin.get(g.family) || []).filter(k => k.id !== g.id).slice(0, 20).map(({ id, ...k }) => k) };
       people.set(g.id, row);
     }
   }
@@ -60,6 +67,7 @@ function hallLayout(p) {
   const taken = new Set(Object.values(shown || {}));
   const num = v => v == null ? undefined : +(+v).toFixed(2);
   return {
+    decor: p.venue?.decor || null,
     tables: p.tables.map(t => ({ id: t.id, name: t.name, shape: t.shape, xMetres: num(t.xMetres), yMetres: num(t.yMetres), widthMetres: num(t.widthMetres),
       heightMetres: num(t.heightMetres), rotation: t.rotation || 0,
       chairs: t.chairs.map(c => ({ id: c.id, label: c.label, localXMetres: num(c.localXMetres), localYMetres: num(c.localYMetres), wheelchair: !!c.wheelchair, taken: taken.has(c.id) })) })),
