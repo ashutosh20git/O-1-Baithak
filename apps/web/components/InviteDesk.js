@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { apiFetch } from './Session';
 import QRCode from 'qrcode';
 import { publish, pull, applyInbox, whatsapp, inviteText, guestUrl, staffUrl, photoUrl, phoneDigits } from './portal.mjs';
 import { requestTarget, requestConflict } from './extras.mjs';
@@ -41,7 +42,7 @@ export default function InviteDesk({ plan, siblings, records, saveOther, annotat
         for (const g of d.guests) { if (!tokens.has(g.id)) tokens.set(g.id, token()); g.portalToken = tokens.get(g.id); }
       };
       const drafts = siblings.map(s => { const d = structuredClone(records.current.get(s.id).plan); patch(d); return d; });
-      const result = await publish(drafts, msgLang);
+      const result = await publish(drafts, msgLang, '', apiFetch);
       const done = d => { patch(d); d.portal.publishedAt = result.publishedAt; };
       saveOther(plan.id, done, 'Published guest links');
       for (const s of siblings) if (s.id !== plan.id) saveOther(s.id, done, 'Published guest links');
@@ -54,7 +55,7 @@ export default function InviteDesk({ plan, siblings, records, saveOther, annotat
     setBusy('Fetching guest replies…');
     try {
       const after = Math.min(...siblings.map(s => s.portal?.cursor || 0));
-      const data = await pull({ portal: { ...portal, cursor: after } });
+      const data = await pull({ portal: { ...portal, cursor: after } }, '', apiFetch);
       if (!data.events.length) { notify('No new replies since the last sync.'); setBusy(''); return; }
       const total = { rsvp: 0, added: 0, checkins: 0, requests: 0, photos: 0 };
       const apply = s => saveOther(s.id, d => {
@@ -79,7 +80,7 @@ export default function InviteDesk({ plan, siblings, records, saveOther, annotat
     let live = true;
     if (!origin) return;
     Promise.all(plan.guests.filter(g => g.portalToken && g.rsvp !== 'declined').slice(0, 300)
-      .map(async g => [g.id, await QRCode.toDataURL(guestUrl(origin, g), { margin: 1, width: 220, color: { dark: '#4f151d' } })]))
+      .map(async g => [g.id, await QRCode.toDataURL(guestUrl(origin, g, portal?.key), { margin: 1, width: 220, color: { dark: '#4f151d' } })]))
       .then(rows => live && setQr(Object.fromEntries(rows))).catch(() => {});
     return () => { live = false; };
   }, [plan.guests, origin]);
@@ -153,7 +154,7 @@ export default function InviteDesk({ plan, siblings, records, saveOther, annotat
         <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{v}</button>)}</div>
       {!portal?.publishedAt && <p className="fit-desk-note">Publish guest links first so each message carries the guest’s RSVP link.</p>}
       {people.length ? <ul className="ft-list">{people.slice(0, 200).map(g => {
-        const link = g.portalToken ? guestUrl(origin, g) : origin;
+        const link = g.portalToken ? guestUrl(origin, g, portal?.key) : origin;
         const text = inviteText(msgLang, g, wedding, link, g.nudgedAt && g.rsvp === 'pending' ? 'nudgeMessage' : 'inviteMessage');
         return <li key={g.id}><span><b>{g.name}</b><small>{[g.family, g.phone || 'No phone', g.nudgedAt && 'Messaged ' + new Date(g.nudgedAt).toLocaleDateString()].filter(Boolean).join(' · ')}</small></span>
           <span className={'ft-chip ' + ({ confirmed: 'ok', declined: 'bad', pending: 'wait' })[g.rsvp]}>{g.rsvp}</span>
@@ -170,7 +171,7 @@ export default function InviteDesk({ plan, siblings, records, saveOther, annotat
         <button className="ft-noprint" disabled={!Object.keys(qr).length} onClick={printCards}>Print QR cards</button></div>
       <p>Guests scan the card on their invitation or at the entrance to see their table and a map from the door.</p>
       {Object.keys(qr).length ? <div className="ft-qr-grid">{plan.guests.filter(g => qr[g.id]).slice(0, 24).map(g =>
-        <a key={g.id} className="ft-qr" href={guestUrl(origin, g)} target="_blank" rel="noreferrer">
+        <a key={g.id} className="ft-qr" href={guestUrl(origin, g, portal?.key)} target="_blank" rel="noreferrer">
           <img src={qr[g.id]} alt={'QR code for ' + g.name} /><b>{g.name}</b><small>{tableOf(g.id)}</small></a>)}</div>
         : <p className="ft-empty">Publish guest links to create QR codes.</p>}
       {Object.keys(qr).length > 24 && <p className="muted">Showing 24 of {Object.keys(qr).length}. Print includes everyone.</p>}

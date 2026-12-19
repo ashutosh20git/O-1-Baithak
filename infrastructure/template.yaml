@@ -237,8 +237,65 @@ Resources:
       CorsConfiguration:
         AllowOrigins:
           - !Ref AllowedOrigin
-        AllowMethods: [POST, OPTIONS]
-        AllowHeaders: [Content-Type, Authorization]
+        AllowMethods: [POST, GET, PUT, OPTIONS]
+        AllowHeaders: [Content-Type, Authorization, X-Portal-Secret]
+  PortalFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../.aws-sam/ingestion/
+      Handler: portal-lambda.handler
+      Runtime: nodejs22.x
+      Timeout: 28
+      MemorySize: 1024
+      Environment:
+        Variables:
+          S3_BUCKET: !Ref DocumentBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${DocumentBucket.Arn}/portal/*'
+      Events:
+        Publish:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/portal/weddings/{key}
+            Method: PUT
+        Inbox:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/portal/weddings/{key}/inbox
+            Method: GET
+        Guest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/portal/guest/{token}
+            Method: GET
+            Auth: {Authorizer: NONE}
+        Reply:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/portal/guest/{token}/{action}
+            Method: POST
+            Auth: {Authorizer: NONE}
+        Staff:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/portal/staff/{token}
+            Method: GET
+            Auth: {Authorizer: NONE}
+        Photo:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/portal/photo/{key}/{file}
+            Method: GET
+            Auth: {Authorizer: NONE}
   IngestionFunction:
     Type: AWS::Serverless::Function
     Properties:

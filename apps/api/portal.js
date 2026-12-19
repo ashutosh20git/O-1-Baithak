@@ -19,14 +19,19 @@ function clean(value, max = 500) {
   return typeof value === 'string' ? value.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '';
 }
 
-export async function createPortalHandler({ dir }) {
+export async function createPortalHandler({ dir, store }) {
   const weddings = new Map();   // key -> record
   const guests = new Map();     // guest token -> key
   const staff = new Map();      // staff token -> key
-  await mkdir(join(dir, 'photos'), { recursive: true });
-  for (const name of await readdir(dir)) {
-    if (!name.endsWith('.json')) continue;
-    try { index(JSON.parse(await readFile(join(dir, name), 'utf8'))); } catch { /* skip unreadable file */ }
+  if (store) {
+    const record = await store.load();
+    if (record) index(record);
+  } else {
+    await mkdir(join(dir, 'photos'), { recursive: true });
+    for (const name of await readdir(dir)) {
+      if (!name.endsWith('.json')) continue;
+      try { index(JSON.parse(await readFile(join(dir, name), 'utf8'))); } catch { /* skip unreadable file */ }
+    }
   }
 
   function index(record) {
@@ -37,6 +42,7 @@ export async function createPortalHandler({ dir }) {
     if (TOKEN.test(record.snapshot?.staff?.token || '')) staff.set(record.snapshot.staff.token, record.key);
   }
   async function save(record) {
+    if (store) return store.save(record);
     const file = join(dir, record.key + '.json');
     await writeFile(file + '.tmp', JSON.stringify(record));
     await rename(file + '.tmp', file);
@@ -120,18 +126,18 @@ export async function createPortalHandler({ dir }) {
           if (!Object.keys(functions).length) return fail(400, 'Choose attending or not attending.');
           const extra = (Array.isArray(data.extra) ? data.extra : []).slice(0, 12)
             .map(x => ({ name: clean(x?.name, 120), type: x?.type === 'child' ? 'child' : 'adult' })).filter(x => x.name);
-          return append(record, { type: 'rsvp', token, guestId: g.id, functions, meal: clean(data.meal, 60), extra });
+          return await append(record, { type: 'rsvp', token, guestId: g.id, functions, meal: clean(data.meal, 60), extra });
         }
         if (parts[2] === 'checkin') {
           const data = await body(request);
           if (!g.functions[data.fnId]) return fail(400, 'Choose a function you are invited to.');
-          return append(record, { type: 'checkin', token, guestId: g.id, fnId: data.fnId });
+          return await append(record, { type: 'checkin', token, guestId: g.id, fnId: data.fnId });
         }
         if (parts[2] === 'request') {
           const data = await body(request);
           const text = clean(data.text, 400);
           if (text.length < 3) return fail(400, 'Write your request.');
-          return append(record, { type: 'request', token, guestId: g.id, text });
+          return await append(record, { type: 'request', token, guestId: g.id, text });
         }
         if (parts[2] === 'photo') {
           const data = await body(request, MAX_PHOTO_BYTES * 1.4);
@@ -141,15 +147,20 @@ export async function createPortalHandler({ dir }) {
           if (bytes.length > MAX_PHOTO_BYTES) return fail(413, 'Photo is too large.');
           const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
           const file = randomUUID() + '.' + ext;
-          await mkdir(join(dir, 'photos', record.key), { recursive: true });
-          await writeFile(join(dir, 'photos', record.key, file), bytes);
-          return append(record, { type: 'photo', token, guestId: g.id, file, caption: clean(data.caption, 200), fnId: clean(data.fnId, 64) });
+          if (record.events.filter(e => e.token === token).length >= MAX_EVENTS_PER_GUEST)
+            return fail(429, 'Too many updates from this invitation.');
+          if (store) await store.putPhoto(file, bytes);
+          else {
+            await mkdir(join(dir, 'photos', record.key), { recursive: true });
+            await writeFile(join(dir, 'photos', record.key, file), bytes);
+          }
+          return await append(record, { type: 'photo', token, guestId: g.id, file, caption: clean(data.caption, 200), fnId: clean(data.fnId, 64) });
         }
         return fail(404, 'Not found.');
       }
       if (parts[0] === 'photo' && TOKEN.test(parts[1] || '') && /^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(parts[2] || '') && method === 'GET') {
         try {
-          const bytes = await readFile(join(dir, 'photos', parts[1], parts[2]));
+          const bytes = store ? await store.getPhoto(parts[2]) : await readFile(join(dir, 'photos', parts[1], parts[2]));
           const type = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[parts[2].split('.').pop()];
           return new Response(bytes, { headers: { 'Content-Type': type, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' } });
         } catch { return fail(404, 'Photo not found.'); }

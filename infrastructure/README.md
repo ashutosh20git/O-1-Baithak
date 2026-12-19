@@ -4,6 +4,12 @@ The SAM template defines an invite-only Cognito pool and authenticated HTTP rout
 
 ## Hosted deployment
 
+### Guest and staff links
+
+Deploy the API before publishing the static site. The build uses `NEXT_PUBLIC_PORTAL_URL` from the stack's `SolverUrl`. Local development uses the Next.js proxy instead. Publishing and inbox reads require a planner session and the wedding secret. Guests and staff can open their individual links without signing in. Anyone with a link can use it, so keep invitation URLs, QR codes, staff links and photo URLs private.
+
+The portal Lambda stores a compressed snapshot and replies in `portal/<key>/record.gz` and photos in `portal/<key>/photos/` in the private document bucket. Conditional writes protect concurrent replies. Include these objects in retention and deletion procedures. Large snapshots and inboxes must fit the synchronous Lambda payload limit, including JSON encoding and the API envelope.
+
 ### Guest graphs and model usage
 
 On a successful import the import function writes an encrypted JSON graph under `graphs/<subject>/<graphKey>.json` in the existing document bucket. The API derives the subject from the authenticated request and only accepts a 32-character hexadecimal key. Local Floci uses `graphs/local/` and has no user isolation. Apply any retention or erasure policy to both source documents and graphs. Uploads and graphs persist when the user closes the tab. A graph write at import and graph reads during chat add storage and request costs.
@@ -43,6 +49,6 @@ Use AWS CLI v2, Docker with Linux containers, Node 22, npm and Python from the r
 powershell -NoProfile -File infrastructure/deploy.ps1 -Account <account-id> -Region <region> -ProfileName <profile> -ArtifactBucket <bucket> -Repository <ecr-name> -AmplifyAppId <app-id> -Branch main
 ```
 
-The script packages only the staged Node Lambda and builds a Linux amd64 solver image. It uses CloudFormation's SAM transform. SAM CLI and Make are unnecessary for this path. The script sets the five public API and Cognito build variables from the stack outputs. The optional BedrockModelArn argument needs model access in the target region. Inference profiles can require additional underlying model permissions. Invite users through Cognito after deployment. Test login, logout, anonymous rejection, cross-user isolation, upload, import and the practice solve with synthetic data before using real guest information. Review retention, alarms and budget alerts separately.
+The script packages the staged Lambda functions and builds a Linux amd64 solver image. It uses CloudFormation's SAM transform. SAM CLI and Make are unnecessary for this path. The script sets the public API and Cognito build variables from the stack outputs. The optional BedrockModelArn argument needs model access in the target region. Inference profiles can require additional underlying model permissions. Invite users through Cognito after deployment. Test login, logout, anonymous rejection, cross-user isolation, upload, import and the practice solve with synthetic data before using real guest information. Review retention, alarms and budget alerts separately.
 
 To check the local Floci instance on port 4566, run `powershell -ExecutionPolicy Bypass -File infrastructure/test-floci.ps1` from the project root. The script creates and executes a uniquely named local Step Functions connectivity test. It uses dummy credentials, refuses non-local endpoints and leaves the test state machine in Floci for inspection. This is a connectivity check, not a seating solver.

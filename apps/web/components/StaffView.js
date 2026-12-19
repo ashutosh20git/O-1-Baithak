@@ -10,7 +10,7 @@ export default function StaffView() {
   useEffect(() => {
     const token = new URLSearchParams(location.search).get('t') || '';
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(token)) { setError('This staff link is not valid.'); return; }
-    const load = () => fetch('/api/portal/staff/' + token, { cache: 'no-store' }).then(async r => {
+    const load = () => fetch((process.env.NEXT_PUBLIC_PORTAL_URL || '') + '/api/portal/staff/' + token + '?w=' + encodeURIComponent(new URLSearchParams(location.search).get('w') || ''), { cache: 'no-store' }).then(async r => {
       const body = await r.json();
       if (!r.ok) throw new Error(body.error);
       setData(body); setUpdated(new Date()); setError('');

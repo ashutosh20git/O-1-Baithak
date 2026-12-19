@@ -18,11 +18,14 @@ function hallPlan(fn, me) {
   return { name: fn.fn, venue: { widthMetres: fn.width, heightMetres: fn.height }, tables: fn.hall.tables, amenities: fn.hall.amenities, guests, assignments };
 }
 
-const api = '/api/portal/guest/';
+function api(token, path = '') {
+  const key = new URLSearchParams(location.search).get('w') || '';
+  return (process.env.NEXT_PUBLIC_PORTAL_URL || '') + '/api/portal/guest/' + token + path + '?w=' + encodeURIComponent(key);
+}
 const queueKey = t => 'baithak-guest-queue-' + t;
 
 async function send(token, path, body) {
-  const res = await fetch(api + token + '/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch(api(token, '/' + path), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || 'Could not send.'), { status: res.status });
   return data;
@@ -94,7 +97,7 @@ export default function GuestPortal() {
 
   const load = useCallback(async tok => {
     try {
-      const res = await fetch(api + tok, { cache: 'no-store' });
+      const res = await fetch(api(tok), { cache: 'no-store' });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
       setData(body);

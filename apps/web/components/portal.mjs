@@ -4,7 +4,7 @@ import { seats, occupants, uid } from './operations.mjs';
 import { mealCounts, dinnerWaves, waveFor, mealKinds } from './extras.mjs';
 import { translate } from './i18n-ui.mjs';
 
-export const portalPath = '/api/portal';
+export const portalPath = (process.env.NEXT_PUBLIC_PORTAL_URL || '') + '/api/portal';
 const token = () => crypto.randomUUID().replaceAll('-', '').slice(0, 20);
 
 // Every guest needs a link; every wedding needs a key and secret. Returns true when anything was added.
@@ -68,17 +68,17 @@ function hallLayout(p) {
   };
 }
 
-export async function publish(plans, lang, origin = '') {
+export async function publish(plans, lang, origin = '', request = fetch) {
   const p = plans[0];
-  const res = await fetch(origin + portalPath + '/weddings/' + p.portal.key, {
+  const res = await request(origin + portalPath + '/weddings/' + p.portal.key, {
     method: 'PUT', headers: { 'content-type': 'application/json', 'x-portal-secret': p.portal.secret }, body: JSON.stringify(snapshot(plans, lang)) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'The guest portal is not reachable. Start the API server.');
   return data;
 }
 
-export async function pull(p, origin = '') {
-  const res = await fetch(origin + portalPath + '/weddings/' + p.portal.key + '/inbox?after=' + (p.portal.cursor || 0),
+export async function pull(p, origin = '', request = fetch) {
+  const res = await request(origin + portalPath + '/weddings/' + p.portal.key + '/inbox?after=' + (p.portal.cursor || 0),
     { headers: { 'x-portal-secret': p.portal.secret } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Could not reach the guest portal.');
@@ -124,8 +124,8 @@ export function applyInbox(p, events, primary) {
 }
 
 export const photoUrl = (p, file) => portalPath + '/photo/' + p.portal.key + '/' + file;
-export const guestUrl = (origin, g) => origin + '/guest?t=' + g.portalToken;
-export const staffUrl = (origin, p) => origin + '/staff?t=' + p.portal.staff;
+export const guestUrl = (origin, g, key) => origin + '/guest?t=' + g.portalToken + (key ? '&w=' + key : '');
+export const staffUrl = (origin, p) => origin + '/staff?t=' + p.portal.staff + '&w=' + p.portal.key;
 
 // Indian mobile numbers are often written without the country code.
 export function phoneDigits(phone) {

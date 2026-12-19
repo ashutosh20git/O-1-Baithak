@@ -75,6 +75,7 @@ try {
   $env:NEXT_PUBLIC_COGNITO_DOMAIN = $values.LoginDomain
   $env:NEXT_PUBLIC_INGESTION_URL = $values.IngestionUrl
   $env:NEXT_PUBLIC_SOLVER_URL = $values.SolverUrl
+  $env:NEXT_PUBLIC_PORTAL_URL = $values.SolverUrl
   npm.cmd run build -w @baithak/web
   Assert-BaithakSuccess
   $zip = ".aws-sam/$tag.zip"

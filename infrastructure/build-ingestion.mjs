@@ -28,7 +28,7 @@ try {
       cpSync(join('packages', name, file), join(dest, file), { recursive: true });
     }
   }
-  for (const file of ['package.json', 'lambda.js']) cpSync(join('apps/api', file), join(output, file));
+  for (const file of ['package.json', 'lambda.js', 'portal.js', 'portal-lambda.js']) cpSync(join('apps/api', file), join(output, file));
 } finally {
   rmSync(stage, { recursive: true, force: true });
 }
