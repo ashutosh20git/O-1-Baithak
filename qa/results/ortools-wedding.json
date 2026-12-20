@@ -1,0 +1,204 @@
+{
+ "referenceOptimum": 276,
+ "referenceTables": [
+  [
+   "Martha (B)",
+   "Travis (B)",
+   "Abby (B)"
+  ],
+  [
+   "Annika (G)",
+   "Carl (G)",
+   "Colin (G)",
+   "Shirley (G)"
+  ],
+  [
+   "Deb (B)",
+   "John (B)"
+  ],
+  [
+   "Allan (B)",
+   "Lois (B)",
+   "Jayne (B)",
+   "Brad (B)"
+  ],
+  [
+   "Mary Helen (G)",
+   "Lee (G)",
+   "DeAnn (G)",
+   "Lori (G)"
+  ]
+ ],
+ "product": [
+  {
+   "seed": 0,
+   "score": 276,
+   "alone": [],
+   "tables": [
+    [
+     "Martha (B)",
+     "Travis (B)",
+     "Abby (B)"
+    ],
+    [
+     "Allan (B)",
+     "Lois (B)",
+     "Jayne (B)",
+     "Brad (B)"
+    ],
+    [
+     "Mary Helen (G)",
+     "Lee (G)",
+     "Annika (G)",
+     "DeAnn (G)"
+    ],
+    [
+     "Deb (B)",
+     "John (B)"
+    ],
+    [
+     "Carl (G)",
+     "Colin (G)",
+     "Shirley (G)",
+     "Lori (G)"
+    ]
+   ]
+  },
+  {
+   "seed": 1,
+   "score": 276,
+   "alone": [],
+   "tables": [
+    [
+     "Martha (B)",
+     "Travis (B)",
+     "Abby (B)"
+    ],
+    [
+     "Allan (B)",
+     "Lois (B)",
+     "Jayne (B)",
+     "Brad (B)"
+    ],
+    [
+     "Mary Helen (G)",
+     "Lee (G)",
+     "Annika (G)",
+     "Shirley (G)"
+    ],
+    [
+     "Deb (B)",
+     "John (B)"
+    ],
+    [
+     "Carl (G)",
+     "Colin (G)",
+     "DeAnn (G)",
+     "Lori (G)"
+    ]
+   ]
+  },
+  {
+   "seed": 2,
+   "score": 276,
+   "alone": [],
+   "tables": [
+    [
+     "Martha (B)",
+     "Travis (B)",
+     "Abby (B)"
+    ],
+    [
+     "Allan (B)",
+     "Lois (B)",
+     "Jayne (B)",
+     "Brad (B)"
+    ],
+    [
+     "Mary Helen (G)",
+     "Lee (G)",
+     "Annika (G)",
+     "Lori (G)"
+    ],
+    [
+     "Carl (G)",
+     "Colin (G)",
+     "Shirley (G)",
+     "DeAnn (G)"
+    ],
+    [
+     "Deb (B)",
+     "John (B)"
+    ]
+   ]
+  },
+  {
+   "seed": 3,
+   "score": 276,
+   "alone": [],
+   "tables": [
+    [
+     "Martha (B)",
+     "Travis (B)",
+     "Abby (B)"
+    ],
+    [
+     "Allan (B)",
+     "Lois (B)",
+     "Jayne (B)",
+     "Brad (B)"
+    ],
+    [
+     "Mary Helen (G)",
+     "Lee (G)",
+     "Annika (G)",
+     "Lori (G)"
+    ],
+    [
+     "Carl (G)",
+     "Colin (G)",
+     "Shirley (G)",
+     "DeAnn (G)"
+    ],
+    [
+     "Deb (B)",
+     "John (B)"
+    ]
+   ]
+  },
+  {
+   "seed": 4,
+   "score": 276,
+   "alone": [],
+   "tables": [
+    [
+     "Martha (B)",
+     "Travis (B)",
+     "Abby (B)"
+    ],
+    [
+     "Allan (B)",
+     "Lois (B)",
+     "Jayne (B)",
+     "Brad (B)"
+    ],
+    [
+     "Deb (B)",
+     "John (B)"
+    ],
+    [
+     "Carl (G)",
+     "Colin (G)",
+     "Shirley (G)",
+     "DeAnn (G)"
+    ],
+    [
+     "Mary Helen (G)",
+     "Lee (G)",
+     "Annika (G)",
+     "Lori (G)"
+    ]
+   ]
+  }
+ ]
+}

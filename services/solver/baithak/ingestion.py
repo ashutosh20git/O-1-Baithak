@@ -43,7 +43,8 @@ ALIASES = {
     'type': 'type', 'guesttype': 'type', 'gender': 'gender', 'gendermarker': 'gender',
     'interests': 'interests', 'interesttags': 'interests', 'favourites': 'favorites', 'favorites': 'favorites',
     'notes': 'notes', 'plannernotes': 'notes', 'needs': 'needs', 'otherneeds': 'needs',
-    'accessibility': 'needs', 'accessibilityneeds': 'needs', 'specialneeds': 'needs',
+    'accessibility': 'needs', 'accessibilityneeds': 'needs', 'specialneeds': 'needs', 'seatingneeds': 'needs',
+    'seatingrequirements': 'needs', 'seatneeds': 'needs', 'requirements': 'needs',
     'priority': 'priority', 'attendancestatus': 'attendance', 'rsvpstatus': 'rsvp',
     'guestid': 'externalId', 'id': 'externalId', 'guestno': 'externalId', 'guestnumber': 'externalId',
     'externalid': 'externalId', 'familyid': 'familyId', 'householdid': 'familyId', 'familycode': 'familyId',
@@ -752,8 +753,15 @@ KNOWN_FROM = {'rsvp': {'rsvp', 'attendance'}, 'meal': {'meal'}, 'family': {'fami
               'needs': {'needs', 'wheelchair', 'warmRequired', 'highchair'}}
 
 
+PLACEHOLDERS = {'none', 'n/a', 'na', 'nil', '-', '–', '—', 'not applicable'}
+FREE_TEXT = ('needs', 'notes', 'dietary', 'interests', 'favorites', 'aliases')
+
+
 def build_guest(fields, raw, place, extension, flags_given):
     """One source row to one guest, or a reason it needs review."""
+    # A literal "None" or "N/A" in a free-text column means nothing stated, not a value.
+    fields = {k: ('' if k in FREE_TEXT and clean(v).lower() in PLACEHOLDERS else v) for k, v in fields.items()}
+    raw = {k: ('' if k in FREE_TEXT and isinstance(v, str) and clean(v).lower() in PLACEHOLDERS else v) for k, v in raw.items()}
     name = fields.get('name') or ' '.join(filter(None, [fields.get('first'), fields.get('last')]))
     if not name:
         return None, 'Missing guest name.'
@@ -888,9 +896,12 @@ def extract(data, filename, scope=''):
                     continue
                 if [normalized(c) for c in row] == [normalized(c) for c in header]:
                     continue  # A repeated heading row.
-                if extension == 'pdf' and not row[labels.index('name') if 'name' in labels else 0]:
+                if extension == 'pdf':
+                    # Titles and footers repeated on most pages are page furniture, even when the
+                    # layout spreads them across the name column.
                     text = ' '.join(c for c in row if c)
-                    if re.sub(r'\d+', '#', name_key(text)) in repeated or PAGE.search(text):
+                    empty_name = not row[labels.index('name') if 'name' in labels else 0]
+                    if re.sub(r'\d+', '#', name_key(text)) in repeated or (empty_name and PAGE.search(text)):
                         skipped.append({**place, 'text': text[:200], 'reason': 'Page title or footer outside the table.'})
                         continue
                 fields, raw = {}, {}

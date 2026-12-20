@@ -1,6 +1,8 @@
 {
  "total": 25,
- "passed": 25,
- "rate": 1.0,
- "failed": {}
+ "passed": 24,
+ "rate": 0.96,
+ "failed": {
+  "H017": "unexpected unresolved ['These conflict: Neha Kulkarni (G005) and Raj Deshpande (G006) must sit together and at different tables. Which one do you want?']"
+ }
 }

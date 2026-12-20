@@ -26,7 +26,7 @@ def test_document_preserves_guest_identities_across_pages(graph):
     assert graph['families'] == [{'name': 'Shah', 'members': [0, 1]}, {'name': 'Rao', 'members': [2, 3]}]
     assert graph['guests'][2]['family'] == 1
     assert graph['rsvp']['confirmed'] == [0, 3]
-    assert graph['needs'] == {'wheelchair': [0], 'warmRequired': [3]}
+    assert graph['needs'] == {'wheelchair': [0], 'warmRequired': [3], 'highchair': []}
     result = answer(graph, 'Summarize my guest list', [])
     assert result['status'] == 'answer'
     assert '4 guests' in result['message']

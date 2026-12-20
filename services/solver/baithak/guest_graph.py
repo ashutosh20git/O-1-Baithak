@@ -27,7 +27,7 @@ def build_graph(guests):
     """Store only the fields needed for seating, without arbitrary file metadata."""
     nodes, families, family_ids = [], [], {}
     rsvp = {'confirmed': [], 'pending': [], 'declined': []}
-    needs = {'wheelchair': [], 'warmRequired': []}
+    needs = {'wheelchair': [], 'warmRequired': [], 'highchair': []}
     for i, guest in enumerate(guests):
         label = guest.get('family', '').strip()
         family = None
@@ -47,6 +47,9 @@ def build_graph(guests):
                 'sourceRow': guest.get('sourceRow', i + 1)}
         if guest.get('sourcePage'):
             node['sourcePage'] = guest['sourcePage']
+        external = str(guest.get('externalId') or '').strip()[:40]
+        if external:
+            node['externalId'] = external  # the list's own guest ID, such as G398
         for field, allowed in (('side', ('bride', 'groom', 'both')), ('relation', None)):
             value = str(guest.get(field) or '').strip()[:80]
             if value and (allowed is None or value in allowed):
@@ -119,6 +122,13 @@ def _mentions(graph, query):
                 break
         else:
             start += 1
+    ids = {}
+    for i, node in enumerate(graph['guests']):
+        if node.get('externalId'):
+            ids.setdefault(node['externalId'].casefold(), i)
+    for word in query.split():
+        if word in ids:
+            people.add(ids[word])
     for number in re.findall(r'@(\d{1,5})\b', query):
         if 1 <= int(number) <= len(graph['guests']):
             people.add(int(number) - 1)
@@ -141,8 +151,10 @@ def _filters(graph, query):
         groups.append(needs['wheelchair'])
     if re.search(r'\b(warm|warmth|heaters?|heating)\b', query):
         groups.append(needs['warmRequired'])
+    if re.search(r'\bhigh ?chairs?\b', query):
+        groups.append(needs.get('highchair', []))
     if re.search(r'\b(special needs|accommodations|seating needs)\b', query):
-        groups.append(needs['wheelchair'] + needs['warmRequired'])
+        groups.append(needs['wheelchair'] + needs['warmRequired'] + needs.get('highchair', []))
     return groups
 
 
@@ -165,6 +177,9 @@ def _selection(graph, query, history, *, question):
     ids.update(people)
     for family in families:
         ids.update(graph['families'][family]['members'])
+    if families and people and re.search(r'\b(besides|except|other than|apart from|excluding)\b', query):
+        ids -= people  # "Who else belongs to F112 besides Riya Sharma?"
+        people = set()
 
     groups = _filters(graph, query)
     # "Seat Priya near a heater" describes a new preference. Do not discard
@@ -320,6 +335,8 @@ def answer(graph, text, history):
         i = next(iter(people))
         guest = _guest(graph, i)
         message = f'{guest["name"]} ({guest["ref"]}) is {guest["rsvp"]}.'
+        if guest.get('externalId'):
+            message += f' Guest ID {guest["externalId"]}.'
         if re.search(r'\b(family|household|relatives)\b', query):
             message += ' No family is listed for this guest.'
         needs = []
@@ -327,6 +344,8 @@ def answer(graph, text, history):
             needs.append('a wheelchair space')
         if i in graph['needs']['warmRequired']:
             needs.append('warmth')
+        if i in graph['needs'].get('highchair', []):
+            needs.append('a highchair')
         if guest['family']:
             message += f' They’re in the {guest["family"]} family.'
         if needs:

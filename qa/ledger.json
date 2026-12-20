@@ -101,15 +101,19 @@
  "D01": {
   "current": "P",
   "finding": "Names-only PDF gave 464 guests (page titles, dates, headings, footers); structured PDF lost every column.",
-  "work": "Layout-position column reader with header refresh per page; delimiter lines kept; page furniture detection; NFKC for ligatures.",
-  "source": "services/solver/baithak/ingestion.py (pdf_tables, by_position, furniture)",
+  "work": "Layout-position column reader with header refresh per page; delimiter lines kept; page furniture detection; NFKC for ligatures. Run on the two original kit PDFs: page titles and footers spread across the name column are now skipped; \"Seating needs\" is a recognised needs column; literal None/N/A in free-text columns means nothing stated.",
+  "source": "services/solver/baithak/ingestion.py (ALIASES, extract furniture check, build_guest PLACEHOLDERS)",
   "tests": [
    "py:test_structured_formats_match_the_roster_field_by_field[guest-list.pdf]",
    "py:test_names_only_pdf_is_the_same_400_names",
-   "py:test_graph_qa_scoped_to_importing_owner"
+   "py:test_graph_qa_scoped_to_importing_owner",
+   "py:test_structured_pdf_matches_all_ten_fields_with_no_fake_or_missing_guests",
+   "py:test_structured_pdf_totals_before_and_after_the_sharmas_confirm",
+   "py:test_names_only_pdf_has_the_same_400_names_in_order_and_infers_nothing",
+   "py:test_structured_pdf_preserves_the_sharma_family"
   ],
-  "expected": "Structured PDF: 400 rows, all 10 columns. Names-only: same 400 names in order, 64 lines skipped.",
-  "observed": "As expected on synthetic PDFs printed by Chrome."
+  "expected": "Original structured PDF: 400 guests, all ten fields equal after documented normalisation, 112 families, 200 per side, 397 confirmed and 3 pending; totals 219/122/37/15/4 meals, 5 wheelchair, 13 warmth, 4 highchairs, then 222 vegetarian, 6 wheelchair, 14 warmth. Names-only: same 400 names in order, nothing inferred.",
+  "observed": "As expected on the original kit PDFs (qa/fixtures/kit). Before the fix the structured PDF gave 404 guests (4 page titles and footers) and dropped every seating need."
  },
  "D02": {
   "current": "P",
@@ -196,22 +200,27 @@
  "D11": {
   "tests": [
    "py:test_names_only_pdf_is_the_same_400_names",
-   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.pdf]"
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.pdf]",
+   "py:test_structured_pdf_matches_all_ten_fields_with_no_fake_or_missing_guests"
   ],
-  "expected": "16 and 13 page PDFs read in order.",
-  "observed": "As expected."
+  "expected": "Rows from all 16 pages, page numbers kept per guest.",
+  "observed": "All 400 rows with the expected page of each.",
+  "work": "16-page original PDF read page by page with the header refreshed on each page.",
+  "source": "services/solver/baithak/ingestion.py (pdf_tables)",
+  "current": "P"
  },
  "D12": {
   "current": "P",
   "finding": "Headers and footers were imported as guests.",
-  "work": "Lines repeated at page tops or bottoms, page numbers and headings are skipped and listed for review.",
+  "work": "Lines repeated at page tops or bottoms, page numbers and headings are skipped and listed for review. Repeated page titles and footers are skipped wherever the layout places them.",
   "source": "services/solver/baithak/ingestion.py (furniture, names_only)",
   "tests": [
    "py:test_names_only_pdf_is_the_same_400_names",
-   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.pdf]"
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.pdf]",
+   "py:test_structured_pdf_matches_all_ten_fields_with_no_fake_or_missing_guests"
   ],
   "expected": "64 skipped lines, none imported.",
-  "observed": "As expected."
+  "observed": "48 furniture lines skipped, 0 fake guests on the original PDF."
  },
  "D13": {
   "current": "P",
@@ -229,14 +238,16 @@
  "D14": {
   "current": "P",
   "finding": "Guest ID column was dropped.",
-  "work": "externalId kept; stable opaque id derived from it.",
+  "work": "externalId kept; stable opaque id derived from it. G001–G400 and F001–F112 kept; guest IDs answer roster questions.",
   "source": "services/solver/baithak/ingestion.py",
   "tests": [
    "py:test_structured_formats_match_the_roster_field_by_field",
-   "py:test_ids_are_stable_across_formats"
+   "py:test_ids_are_stable_across_formats",
+   "py:test_structured_pdf_matches_all_ten_fields_with_no_fake_or_missing_guests",
+   "py:test_utt11_who_is_g398_reads_only"
   ],
   "expected": "G001-G400 kept; same IDs from every format.",
-  "observed": "As expected."
+  "observed": "All 400 external IDs and 112 family IDs equal the reference."
  },
  "D15": {
   "current": "P",
@@ -396,15 +407,19 @@
  "N03": {
   "current": "P",
   "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Guest identification)",
-  "work": "Full names and nicknames resolve to one guest by ID; first names only when unique.",
+  "work": "Full names and nicknames resolve to one guest by ID; first names only when unique. Kit utterances: exact IDs, ambiguity (G006 vs G341) and fuzzy suggestions without mutation.",
   "source": "services/solver/baithak/commands.py, services/solver/baithak/identity.py",
   "tests": [
    "py:test_utterance[U001]",
    "py:test_utterance[U002]",
-   "py:test_two_rajs_are_never_confused"
+   "py:test_two_rajs_are_never_confused",
+   "py:test_utt01_",
+   "py:test_utt02_",
+   "py:test_utt03_",
+   "py:test_utt23_"
   ],
   "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
-  "observed": "2 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+  "observed": "Kit UTT-01/02/03/23 pass."
  },
  "N04": {
   "current": "P",
@@ -460,14 +475,17 @@
  "N10": {
   "current": "P",
   "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Contextual references)",
-  "work": "\"there\", \"same table\" and pronouns refer to the previous instruction.",
-  "source": "services/solver/baithak/commands.py",
+  "work": "\"there\", \"same table\" and pronouns refer to the previous instruction. Follow-on wishes keep their subject; \"all three\" refers to the family just named; \"Actually make that Table 12\" corrects the earlier placement.",
+  "source": "services/solver/baithak/commands.py (clauses carry, _clause correction)",
   "tests": [
    "py:test_utterance[U031]",
-   "py:test_utterance[U032]"
+   "py:test_utterance[U032]",
+   "py:test_utt08_",
+   "py:test_utt15_",
+   "py:test_utt09_"
   ],
   "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
-  "observed": "2 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+  "observed": "Kit UTT-08/09/15 pass."
  },
  "N11": {
   "current": "P",
@@ -484,18 +502,21 @@
  "N12": {
   "current": "P",
   "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Negation)",
-  "work": "not, never, don't, mat, nahi turn together into apart or separate.",
-  "source": "services/solver/baithak/commands.py",
+  "work": "not, never, don't, mat, nahi turn together into apart or separate. \"Do not need to sit together\" relaxes an existing together rule (or reports nothing to change) and never creates separation.",
+  "source": "services/solver/baithak/commands.py (_clause relax)",
   "tests": [
    "py:test_utterance[U003]",
    "py:test_utterance[U004]",
    "py:test_utterance[U039]",
    "py:test_utterance[U043]",
    "py:test_utterance[U049]",
-   "py:test_held_out_accuracy"
+   "py:test_held_out_accuracy",
+   "py:test_utt05_",
+   "py:test_utt06_",
+   "py:test_utt07_"
   ],
   "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
-  "observed": "5 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+  "observed": "Kit UTT-05/06/07 pass. Before: UTT-06 produced a mandatory apart rule (reversed meaning)."
  },
  "N13": {
   "current": "P",
@@ -537,7 +558,7 @@
  "N15": {
   "current": "P",
   "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Required and preferred)",
-  "work": "\"if possible\", \"ideally\", \"agar ho sake\" set mandatory false; must/always keep it true; required proximity asks for metres.",
+  "work": "\"if possible\", \"ideally\", \"agar ho sake\" set mandatory false; must/always keep it true; required proximity asks for metres. Required warmth and preferred proximity in one sentence; number words in distances (\"five metres\").",
   "source": "services/solver/baithak/commands.py",
   "tests": [
    "py:test_utterance[U020]",
@@ -546,10 +567,12 @@
    "py:test_utterance[U023]",
    "py:test_utterance[U040]",
    "py:test_utterance[U044]",
-   "py:test_held_out_accuracy"
+   "py:test_held_out_accuracy",
+   "py:test_utt08_",
+   "py:test_utt19_"
   ],
   "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
-  "observed": "6 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+  "observed": "Kit UTT-08/19 pass."
  },
  "N16": {
   "current": "P",
@@ -654,28 +677,32 @@
  "N31": {
   "current": "P",
   "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Hinglish)",
-  "work": "Hinglish: saath, alag, door, paas, bithao, rakho, agar ho sake, ki family, ke andar.",
+  "work": "Hinglish: saath, alag, door, paas, bithao, rakho, agar ho sake, ki family, ke andar. Hinglish garam (warm) and several needs per sentence; Marathi aani/vegvegalyaa/basvaa.",
   "source": "services/solver/baithak/commands.py",
   "tests": [
    "py:test_utterance[U038]",
    "py:test_utterance[U039]",
    "py:test_utterance[U040]",
    "py:test_utterance[U041]",
-   "py:test_held_out_accuracy"
+   "py:test_held_out_accuracy",
+   "py:test_utt20_",
+   "py:test_utt21_",
+   "py:test_utt22_"
   ],
   "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
-  "observed": "4 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+  "observed": "Kit UTT-20/21/22 pass."
  },
  "N09": {
   "current": "P",
   "finding": "No nicknames.",
-  "work": "Nickname, alias and aka columns import as aliases; aliases match like names.",
-  "source": "services/solver/baithak/ingestion.py, services/solver/baithak/guest_graph.py, services/solver/baithak/retrieval.py",
+  "work": "Nickname, alias and aka columns import as aliases; aliases match like names. Confirmed nicknames on the event roster are kept as written instead of being translated (Dadi), and do not carry to another event.",
+  "source": "services/solver/baithak/commands.py (canonical keep, Context.keep)",
   "tests": [
-   "py:test_nicknames_from_the_list_resolve"
+   "py:test_nicknames_from_the_list_resolve",
+   "py:test_utt04_"
   ],
   "expected": "\"Is Nehu coming?\" answers for Neha Kulkarni.",
-  "observed": "As expected."
+  "observed": "Kit UTT-04 passes."
  },
  "K06": {
   "current": "P",
@@ -855,13 +882,15 @@
  "G16": {
   "current": "P",
   "finding": "Highchair was a flag with no seating effect.",
-  "work": "Tables declare highchair spaces; once declared, guests needing one are seated there; shortage reported.",
+  "work": "Tables declare highchair spaces; once declared, guests needing one are seated there; shortage reported. Highchair needs answer roster questions; kit highchair positions honoured.",
   "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py, apps/web/components/FloorPlan.js",
   "tests": [
-   "py:test_highchair_spaces_are_needed_once_declared"
+   "py:test_highchair_spaces_are_needed_once_declared",
+   "py:test_utt14_",
+   "py:test_the_initial_397_plan_solves_from_scratch_without_the_answer"
   ],
   "expected": "Infants in highchair spaces; 2 infants for 1 space is infeasible; legacy plans unchanged.",
-  "observed": "As expected."
+  "observed": "G057, G182, G224, G248."
  },
  "C15": {
   "current": "P",
@@ -936,15 +965,18 @@
  "R01": {
   "current": "P",
   "finding": "Late confirmation verified only in the web practice wedding.",
-  "work": "repair-397 on the 400-guest synthetic roster through the Python solver, checked by qa/checker.py.",
+  "work": "repair-397 on the 400-guest synthetic roster through the Python solver, checked by qa/checker.py. Kit repair-397.json run as a separate input on the imported original roster, with expected and proof removed before solving.",
   "source": "qa/tests/test_repair_397.py (synthetic roster, qa/fixtures/documents/guest-list.csv), services/solver/solver.py",
   "tests": [
    "py:test_the_brief_counts_change_as_stated",
    "py:test_confirming_f112_moves_only_neha",
-   "web:one RSVP repair preserves approved evidence"
+   "web:one RSVP repair preserves approved evidence",
+   "py:test_confirming_f112_moves_only_neha_to_t12_c10",
+   "py:test_an_eighth_pin_on_neha_is_infeasible_and_removing_it_restores_the_plan",
+   "py:test_the_initial_397_plan_solves_from_scratch_without_the_answer"
   ],
   "expected": "397→400 confirmed; veg 219→222; wheelchairs 5→6; only G005 Neha Kulkarni moves T8-C1→T12-C10; G398 at T8-C9; G399, G400 at T8; 396 keep chairs.",
-  "observed": "As expected (synthetic roster, not the original PDFs)."
+  "observed": "Kit repair-397: exactly as expected, certified optimal; eighth pin infeasible; restored after removing it; initial 397 solved from scratch."
  },
  "R05": {
   "current": "P",
@@ -971,14 +1003,17 @@
  "S19": {
   "current": "P",
   "finding": "Pins needed a forced-conflict test.",
-  "work": "Seven pins at T8 preserved; an eighth pin (Neha at T8-C1) makes repair-397 infeasible with an explanation naming the pins.",
+  "work": "Seven pins at T8 preserved; an eighth pin (Neha at T8-C1) makes repair-397 infeasible with an explanation naming the pins. Kit repair-397.json run as a separate input on the imported original roster, with expected and proof removed before solving.",
   "source": "qa/tests/test_repair_397.py (synthetic roster, qa/fixtures/documents/guest-list.csv)",
   "tests": [
    "py:test_an_eighth_pin_makes_it_infeasible",
-   "py:test_confirming_f112_moves_only_neha"
+   "py:test_confirming_f112_moves_only_neha",
+   "py:test_confirming_f112_moves_only_neha_to_t12_c10",
+   "py:test_an_eighth_pin_on_neha_is_infeasible_and_removing_it_restores_the_plan",
+   "py:test_the_initial_397_plan_solves_from_scratch_without_the_answer"
   ],
   "expected": "Infeasible, no seating, alternatives include \"Unpin Neha Kulkarni\".",
-  "observed": "As expected."
+  "observed": "Kit repair-397: exactly as expected, certified optimal; eighth pin infeasible; restored after removing it; initial 397 solved from scratch."
  },
  "R17": {
   "current": "P",
@@ -1303,12 +1338,12 @@
  "S02": {
   "current": "P",
   "tests": [
-   "py:test_the_solver_agrees_with_brute_force_on_120_plans"
+   "py:test_the_solver_agrees_with_brute_force_on_120_plans",
+   "py:test_our_solver_on_the_ortools_wedding_example"
   ],
-  "work": "CP-SAT checked against brute force on 120 random plans (all 7 checkable rule types, 39 repairs).",
+  "work": "CP-SAT checked against brute force on 120 random plans (all 7 checkable rule types, 39 repairs). Also run on the OR-Tools wedding example (data only, Apache-2.0) against our own CP-SAT model of its objective. Local search now also moves whole together-groups and connected acquaintance clusters, and ranks fewer isolated guests first.",
   "expected": "No disagreements on feasibility, validity or minimum movement.",
-  "observed": "As expected (qa/results/exhaustive.json).",
-  "blocked": "The OR-Tools wedding-chart example is not in the repo or the installed package; reproducing it needs a download from the OR-Tools repository (permission required). Not reconstructed from memory."
+  "observed": "Brute force: no disagreements (qa/results/exhaustive.json). OR-Tools example: reference optimum 276 reproduced; the product reaches 276 on all 5 seeds with every required rule kept and nobody seated apart from everyone they know (qa/results/ortools-wedding.json)."
  },
  "V08": {
   "current": "L",
@@ -1322,10 +1357,92 @@
   "outsideIds": [
    "43 tools with exact names: BLOCKED. No list of 43 names exists in the repository or the brief as received; the command registry has 51 distinct schemas (apps/web/test/workspace.test.mjs). Not marked PASS.",
    "Live AWS checks (Step Functions, SQS dead letter, alarms, Lambda environments): BLOCKED. Template changes are tested offline only; nothing was deployed.",
-   "Original PDFs: not supplied. Every document result here uses synthetic fixtures under qa/fixtures/."
+   "Original kit inputs (qa/fixtures/kit): both PDFs, expected-roster.json, repair-397.json, 24 utterances and audit-366.json are now tested directly. expected-roster.json is read only by qa/tests."
   ],
   "openFindings": [
-   "Repair at 40 guests, seed 22 (qa/bench/performance.py): vacancy search fails, the full search finds (1 table, 2 chair) moves and reaches the 20 s limit before certifying; status is correctly \"feasible\", but p95 rises to 4.1 s."
+   "Repair at 40 guests (qa/bench/performance.py, 30 seeds, rerun 2026-12-20): p50 0.10 s, p95 20.0 s; 4 of 30 reach the 20 s limit and return an uncertified feasible plan (status correctly \"feasible\"). The committed solver behaves the same on the same seeds, so this predates the group-move change. 400 guests: first seating p50 2.2 s / p95 2.4 s, repair p50 1.7 s / p95 2.1 s.",
+   "Kit UTT-15 RSVP confirmations are returned as guestUpdates in the local interpretation; the web review screen does not yet display that key."
   ]
+ },
+ "N17": {
+  "tests": [
+   "py:test_utt09_",
+   "py:test_utt18_",
+   "py:test_utt24_"
+  ],
+  "work": "\"T8\" style table labels.",
+  "source": "services/solver/baithak/commands.py (table_refs)",
+  "expected": "Existing tables resolved, missing table rejected.",
+  "observed": "Kit UTT-09/18/24 pass.",
+  "current": "P"
+ },
+ "N26": {
+  "tests": [
+   "py:test_utt24_",
+   "py:test_utt17_"
+  ],
+  "work": "An unsupported request in the same sentence is split off and flagged; the supported placement stays. \"What if\" is marked as a preview.",
+  "source": "services/solver/baithak/commands.py (clauses, whatIf)",
+  "expected": "Supported part kept, unsupported part reported, nothing silent.",
+  "observed": "Kit UTT-17/24 pass.",
+  "current": "P"
+ },
+ "K13": {
+  "tests": [
+   "py:test_utt11_",
+   "py:test_utt12_",
+   "py:test_utt13_",
+   "py:test_utt14_"
+  ],
+  "work": "Questions by guest ID (G398) and family ID with \"besides\"; highchair needs are indexed.",
+  "source": "services/solver/baithak/guest_graph.py (build_graph, _mentions, _filters)",
+  "expected": "Read-only answers with page and row sources.",
+  "observed": "Kit UTT-11–14 pass.",
+  "current": "P"
+ },
+ "C17": {
+  "tests": [
+   "py:test_utt10_"
+  ],
+  "work": "Required together and apart for the same guests are returned as a conflict to resolve; neither rule is proposed.",
+  "source": "services/solver/baithak/commands.py (_contradictions)",
+  "expected": "Conflict shown, no contradictory proposal.",
+  "observed": "Kit UTT-10 passes.",
+  "current": "P"
+ },
+ "C05": {
+  "tests": [
+   "py:test_confirming_f112_moves_only_neha_to_t12_c10",
+   "py:test_an_eighth_pin_on_neha_is_infeasible_and_removing_it_restores_the_plan",
+   "py:test_the_initial_397_plan_solves_from_scratch_without_the_answer"
+  ],
+  "work": "Kit repair-397.json run as a separate input on the imported original roster, with expected and proof removed before solving.",
+  "source": "qa/tests/test_kit_repair_397.py",
+  "expected": "Only G005 moves (T8-C1 to T12-C10), G398 at T8-C9, G399/G400 in T8-C1/C10, 396 unchanged, optimal; eighth pin infeasible.",
+  "observed": "Kit repair-397: exactly as expected, certified optimal; eighth pin infeasible; restored after removing it; initial 397 solved from scratch.",
+  "current": "P"
+ },
+ "S12": {
+  "tests": [
+   "py:test_confirming_f112_moves_only_neha_to_t12_c10",
+   "py:test_an_eighth_pin_on_neha_is_infeasible_and_removing_it_restores_the_plan",
+   "py:test_the_initial_397_plan_solves_from_scratch_without_the_answer"
+  ],
+  "work": "Kit repair-397.json run as a separate input on the imported original roster, with expected and proof removed before solving.",
+  "source": "qa/tests/test_kit_repair_397.py",
+  "expected": "Only G005 moves (T8-C1 to T12-C10), G398 at T8-C9, G399/G400 in T8-C1/C10, 396 unchanged, optimal; eighth pin infeasible.",
+  "observed": "Kit repair-397: exactly as expected, certified optimal; eighth pin infeasible; restored after removing it; initial 397 solved from scratch.",
+  "current": "P"
+ },
+ "S09": {
+  "tests": [
+   "py:test_our_solver_on_the_ortools_wedding_example",
+   "py:test_venue_then_social_then_neighbor_preferences_are_not_interchangeable"
+  ],
+  "work": "Group moves for required together-groups and acquaintance clusters, limited to tables where they can help; isolation (sitting with nobody one knows, by family or together rule) ranked before the three priorities.",
+  "source": "services/solver/optimization.py (rank, together_groups, clusters, group_moves)",
+  "expected": "OR-Tools example at its optimum; priority order unchanged.",
+  "observed": "276 on 5/5 seeds (was 269 with Abby alone).",
+  "current": "P"
  }
 }

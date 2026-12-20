@@ -33,16 +33,19 @@ HINGLISH = {
     'baccho': 'children', 'manch': 'stage', 'dulhan': 'bride', 'dulha': 'groom', 'ladkiwale': 'bride side',
     'ladkewale': 'groom side', 'unhe': 'them', 'unko': 'them', 'inhe': 'them', 'inko': 'them', 'wahan': 'there',
     'wahin': 'there', 'har': 'every', 'balki': 'instead', 'jagah': 'instead', 'tebal': 'table', 'tebul': 'table',
-    'andar': 'within', 'bheetar': 'within', 'parivaar': 'family', 'parivar': 'family', 'gharwale': 'family',
+    'garam': 'warm', 'garm': 'warm', 'andar': 'within',
+    # Marathi
+    'aani': 'and', 'ani': 'and', 'vegvegalyaa': 'apart', 'vegvegalya': 'apart', 'vegle': 'apart', 'vegla': 'apart',
+    'basvaa': 'seat', 'basva': 'seat', 'basava': 'seat', 'teblaanvar': 'table', 'teblavar': 'table', 'tebalavar': 'table', 'bheetar': 'within', 'parivaar': 'family', 'parivar': 'family', 'gharwale': 'family',
 }
 HINGLISH_SOUND = {sound(k): v for k, v in HINGLISH.items()}
-DROP = {sound(w) for w in 'ko ke ki ka se par pe mein me main bhi ji please kripya ek hi'.split()}
+DROP = {sound(w) for w in 'ko ke ki ka se par pe mein me main bhi ji please kripya ek hi yaannaa yanna yana'.split()}
 # Hindi particles dropped in Latin script too; "par", "me" and "main" are also English words, so only in Devanagari.
 PARTICLES = set('ko ke ki ka se pe mein bhi ji kripya'.split())
 PREFERRED = r'\b(if possible|possibly|prefer|preferably|preferred|ideally|try to|try and|would be nice|would like|if you can|where possible|ho sake|koshish|nice to have|optional|if there is room)\b'
 REQUIRED = r'\b(must|have to|has to|always|need to|needs to|required|mandatory|definitely|make sure)\b'
 NEGATION = r'\b(not|never|no|dont|don t|do not|shouldn t|should not|avoid|nobody|without)\b'
-PRONOUN = r'\b(them|they|their|him|her|he|she|those two|both of them|the same people)\b'
+PRONOUN = r'\b(them|they|their|him|her|he|she|those two|both of them|the same people|all (?:three|four|five|of them)|the three of them)\b'
 NUMBERS = {w: i for i, w in enumerate('zero one two three four five six seven eight nine ten eleven twelve'.split())}
 GROUPS = {
     'child': r'\b(kids?|children|child|infants?|babies|baby|toddlers?)\b',
@@ -58,8 +61,9 @@ AMENITY_WORDS = {'stage': 'stage mandap manch', 'bar': 'bar', 'dj': 'dj music sp
                  'heater': 'heater heaters', 'buffet': 'buffet food counter', 'kitchen': 'kitchen'}
 
 
-def canonical(text):
-    """Fold to Latin, map Hinglish words to English, drop particles. Keeps @references and digits."""
+def canonical(text, keep=frozenset()):
+    """Fold to Latin, map Hinglish words to English, drop particles. Keeps @references and digits.
+    Words in `keep` (confirmed nicknames on this roster, such as Dadi) stay as written."""
     out = []
     for raw in re.findall(r"@\d+|" + WORD + r"(?:'" + WORD + r")?", unicodedata.normalize('NFC', text)):
         if raw.startswith('@'):
@@ -67,6 +71,9 @@ def canonical(text):
             continue
         for w in fold(raw.replace("'", ' ')).split():
             key = sound(w)
+            if w in keep:
+                out.append(w)
+                continue
             if w in PARTICLES:
                 continue
             if DEVANAGARI.search(raw) or w in HINGLISH or (key in HINGLISH_SOUND and w not in ('pass', 'door', 'na', 'ya', 'har')):
@@ -81,8 +88,12 @@ def canonical(text):
 
 def clauses(text):
     """One instruction each. Splits at sentence ends and at "and"/"also"/"then" that start a new instruction."""
-    verbs = r'(?:seat|sit|put|place|keep|move|make|don t|do not|never|no|remove|delete|drop|cancel|add|give|spread|distribute|split|avoid|let|bithao|rakho|hatao)'
-    parts = re.split(r'(?:[.;!?\n]+|,\s*(?:and\s+)?(?=' + verbs + r'\b)|\s+(?:and|also|then|aur|phir)\s+(?=(?:also\s+)?' + verbs + r'\b))',
+    verbs = r'(?:seat|sit|put|place|keep|move|make|don t|do not|never|no|remove|delete|drop|cancel|add|give|spread|distribute|split|avoid|let|match|bithao|rakho|hatao)'
+    # A second wish about the same guest: "must be warm and should preferably be near the entrance",
+    # "within five metres of the stage, away from the DJ".
+    carry = r'(?:should|must|preferably|ideally)\b'
+    parts = re.split(r'(?:[.;!?\n]+|,\s*(?:and\s+)?(?=' + verbs + r'\b)|,\s*(?:and\s+)?(?=(?:away from|far from|not near)\b)'
+                     r'|\s+(?:and|also|then|aur|phir)\s+(?=(?:also\s+)?' + verbs + r'\b)|\s+and\s+(?=' + carry + r'))',
                      text.strip(), flags=re.I)
     return [p.strip(' ,') for p in parts if p and p.strip(' ,')]
 
@@ -96,6 +107,8 @@ class Context:
         self.rules = rules
         self.last_guests = []
         self.last_table = None
+        # Organizer-confirmed nicknames on this event's roster only.
+        self.keep = frozenset(w for g in self.guests for a in g.get('aliases') or [] if isinstance(a, str) for w in fold(a).split())
 
 
 def _number(word):
@@ -223,6 +236,8 @@ def table_refs(canon, ctx):
             nums = list(range(nums[0], nums[1] + 1))
         for n in nums:
             refs.append(('number', n))
+    for m in re.finditer(r'\bt(\d{1,3})\b', canon):  # "T8", as tables are often labelled
+        refs.append(('number', int(m.group(1))))
     for t in ctx.tables:
         name = fold(t.get('name', ''))
         if name and not re.fullmatch(r'(?:table )?\d+', name) and re.search(r'\b' + re.escape(name) + r'\b', canon):
@@ -275,13 +290,43 @@ def parse(text, guests, tables=(), amenities=(), venue=None, rules=(), history=(
     for clause in clauses(text):
         before = len(out['rules']) + len(out['guestNeeds']) + len(out['edits']) + len(out['unresolved'])
         _clause(clause, ctx, out)
-        if len(out['rules']) + len(out['guestNeeds']) + len(out['edits']) + len(out['unresolved']) == before:
+        handled = out['clauses'] and out['clauses'][-1].get('intent')
+        if len(out['rules']) + len(out['guestNeeds']) + len(out['edits']) + len(out['unresolved']) == before and not handled:
             out['unresolved'].append(f'I couldn’t turn “{clause[:120]}” into a seating rule. Rephrase it or add the rule by hand.')
+    _contradictions(out, ctx)
     return out
 
 
+def _contradictions(out, ctx):
+    """Required together and required apart for the same guests cannot both hold: ask, propose neither."""
+    def pairs(rule):
+        if rule.get('type') == 'apart':
+            return {frozenset(rule['guests'][:2])}
+        if rule.get('type') == 'separate':
+            return {frozenset((a, b)) for a in rule.get('guests', []) for b in rule.get('others', [])}
+        return set()
+    names = {g['id']: g['name'] for g in ctx.guests}
+    clash = []
+    required = [r for r in out['rules'] if r.get('mandatory', True)]
+    existing = [r for r in ctx.rules if r.get('mandatory', True)]
+    for together in [r for r in required + existing if r.get('type') == 'together']:
+        members = set(together.get('guests', []))
+        for apart in [r for r in required + existing if r.get('type') in ('apart', 'separate')]:
+            if (together in required or apart in required) and any(p <= members for p in pairs(apart)):
+                clash.append((together, apart))
+    for together, apart in clash:
+        both = sorted(set(together['guests']) & {g for p in pairs(apart) for g in p})
+        who = ' and '.join(f'{names.get(g, g)} ({g})' for g in both)
+        out['unresolved'].append(f'These conflict: {who} must sit together and at different tables. Which one do you want?')
+        out.setdefault('conflicts', []).append({'guests': both, 'together': together.get('text') or together.get('id'),
+                                                'apart': apart.get('text') or apart.get('id')})
+    if clash:
+        drop = {id(r) for pair in clash for r in pair}
+        out['rules'] = [r for r in out['rules'] if id(r) not in drop]
+
+
 def _clause(clause, ctx, out):
-    canon = canonical(clause)
+    canon = canonical(clause, ctx.keep)
     words = canon.split()
     devanagari = bool(DEVANAGARI.search(clause))
     mentions, problems = find_guests(words, ctx, devanagari)
@@ -312,7 +357,9 @@ def _clause(clause, ctx, out):
         positions.append((starts[s], ids, kind))
     positions += [(pos, ids, kind) for pos, ids, kind in described]
     positions.sort(key=lambda p: p[0])
-    if not positions and re.search(PRONOUN, canon) and ctx.last_guests:
+    if not positions and ctx.last_guests and re.match(r'(?:should|must|preferably|ideally|away from|far from|not near)\b', canon):
+        positions = [(0, ctx.last_guests[k], 'guest') for k in range(len(ctx.last_guests))]
+    elif not positions and re.search(PRONOUN, canon) and ctx.last_guests:
         positions = [(0, ctx.last_guests[k], 'guest') for k in range(len(ctx.last_guests))]
     elif re.search(PRONOUN, canon) and ctx.last_guests and len(positions) == 1:
         positions = [(0, ids, 'guest') for ids in ctx.last_guests] + positions
@@ -346,17 +393,43 @@ def _clause(clause, ctx, out):
             record['intent'] = 'clarify'
         return
     replacing = bool(re.search(r'\b(instead|actually|rather|change|changed|switch|now)\b', canon))
+    if re.match(r'what if\b', canon):
+        out['whatIf'] = True  # a preview of consequences; nothing in it is offered for approval as an edit
+        record['hypothetical'] = True
+
+    # "The Sharma family just confirmed", "Riya is not coming": an RSVP change for review, never applied here.
+    declined = re.search(r'\b(not coming|not come|can t come|cannot come|can not come|won t come|will not come|not attending|'
+                         r'unable to come|unable to attend|can t make it|cannot make it|declined|regrets?|not a+ (?:pa|sak|rah)\w*|not a+[iy]\w*)\b', canon)
+    accepted = re.search(r'\b(just )?(confirmed|accepted|rsvped yes|are coming|is coming|am coming|will come|will attend|attending|a+ rah[eiaā]\w*|a+[iy]e?ng[ea]|a+[iy]eg[aei])\b', canon)
+    if flat and (declined or (accepted and not negated)) and not re.search(r'\b(seat|put|place|keep|move|table)\b', canon):
+        for gid in flat:
+            out.setdefault('guestUpdates', []).append({'guestId': gid, 'rsvp': 'declined' if declined else 'confirmed'})
+        ctx.last_guests = [flat]
+        record['intent'] = 'rsvp'
+        return
+
+    # "do not need to sit together" relaxes a together rule; it never asks for separation.
+    if len(flat) >= 2 and re.search(r'\b(do not|don t|dont|not|no|needn t|need not) (?:need|have|necessarily|required)\b|\bneedn t\b|\bneed not\b', canon) \
+            and re.search(r'\b(together|same table|with each other)\b', canon):
+        targets = [r for r in ctx.rules if r.get('type') == 'together' and len(set(r.get('guests', [])) & set(flat)) >= 2]
+        for r in targets:
+            out['edits'].append({'op': 'remove', 'ruleId': r.get('id'), 'type': 'together'})
+        if not targets:
+            out.setdefault('notes', []).append('No rule keeps them together, so nothing changes. They may still share a table.')
+        ctx.last_guests = sets
+        record['intent'] = 'relax'
+        return
 
     # Guest needs.
-    need = None
+    found = []
     if re.search(r'\b(wheelchair|wheel chair)\b', canon) and re.search(r'\b(needs?|uses?|requires?|in a|has|have)\b', canon) and len(sets) == 1 and not described:
-        need = 'wheelchair'
-    elif re.search(r'\b(warmth|warm|cold|heater)\b', canon) and re.search(r'\b(needs?|feels?|gets?|requires?|is)\b', canon) and len(sets) == 1 \
+        found.append('wheelchair')
+    if re.search(r'\b(warmth|warm|cold|heater)\b', canon) and re.search(r'\b(needs?|feels?|gets?|requires?|is|be)\b', canon) and len(sets) == 1 \
             and not re.search(r'\b(near|next to|close to|by)\b', canon) and not described:
-        need = 'warmRequired'
-    if need:
+        found.append('warmRequired')
+    if found:
         for gid in flat:
-            out['guestNeeds'].append({'guestId': gid, need: not negated})
+            out['guestNeeds'].append({'guestId': gid, **{need: not negated for need in found}})
         ctx.last_guests = sets
         record['intent'] = 'need'
         return
@@ -377,13 +450,16 @@ def _clause(clause, ctx, out):
     elif amenity and flat:
         far = bool(re.search(r'\b(far|away from)\b', canon)) or (negated and re.search(r'\bnear\b', canon))
         r = {'type': 'proximity', 'guests': flat, 'amenityId': amenity, 'direction': 'far' if far else 'near'}
-        distance = re.search(r'\bwithin (\d+(?:\.\d+)?)\s*(?:m|metres?|meters?)\b', canon) or \
-            re.search(r'\b(\d+(?:\.\d+)?)\s*(?:m|metres?|meters?) (?:within|or less|or closer)\b', canon) or \
-            re.search(r'\b(?:at least|more than) (\d+(?:\.\d+)?)\s*(?:m|metres?|meters?)\b', canon)
+        amount = r'(\d+(?:\.\d+)?|' + '|'.join(NUMBERS) + r')'
+        distance = re.search(r'\bwithin ' + amount + r'\s*(?:m|metres?|meters?)\b', canon) or \
+            re.search(r'\b' + amount + r'\s*(?:m|metres?|meters?) (?:within|or less|or closer)\b', canon) or \
+            re.search(r'\b(?:at least|more than) ' + amount + r'\s*(?:m|metres?|meters?)\b', canon)
         if distance:
-            r['distanceMetres'] = float(distance.group(1))
+            value = distance.group(1)
+            r['distanceMetres'] = float(value) if value[0].isdigit() else float(NUMBERS[value])
         elif mandatory:
-            out['unresolved'].append('How close is near? Give a distance in metres, or say “if possible” to let me choose.')
+            out['unresolved'].append(('How far away? ' if r['direction'] == 'far' else 'How close is near? ')
+                                     + 'Give a distance in metres, or say “if possible” to let me choose.')
             record['intent'] = 'clarify'
             return
         add(r)
@@ -395,6 +471,12 @@ def _clause(clause, ctx, out):
         add({'type': 'precedence', 'guests': list(dict.fromkeys(g for ids in sets for g in ids))})
     elif head and flat and not negated:
         add({'type': 'head_table', 'guests': flat})
+    elif tables and not flat and replacing and out['rules'] and out['rules'][-1]['type'] == 'fixed_table':
+        # "Put Neha at table eight. Actually make that Table 12." One placement, the corrected one.
+        out['rules'][-1]['tableId'] = tables[0]
+        out['rules'][-1]['text'] = (out['rules'][-1]['text'] + ' → ' + clause)[:300]
+        ctx.last_table = tables[0]
+        record['intent'] = 'correction'
     elif tables and flat:
         if negated:
             out['unresolved'].append('I can’t yet keep guests off one table. Say which tables they may use instead.')

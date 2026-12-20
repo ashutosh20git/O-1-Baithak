@@ -16,6 +16,31 @@ def preference_key(metrics):
             metrics.get('neighborUtility', 0))
 
 
+def rank(metrics):
+    """The search's own order: fewer guests seated away from everyone they know, then the three priorities."""
+    return (-metrics.get('aloneGuests', 0), *preference_key(metrics))
+
+
+def together_groups(rules):
+    """Guests bound by required together rules, as groups that must move as one."""
+    parent = {}
+
+    def root(g):
+        while parent.setdefault(g, g) != g:
+            parent[g] = parent[parent[g]]
+            g = parent[g]
+        return g
+    for rule in rules.hard:
+        if rule['type'] == 'together':
+            members = [g for g in rule['guests'] if g in rules.guests]
+            for other in members[1:]:
+                parent[root(other)] = root(members[0])
+    groups = {}
+    for g in parent:
+        groups.setdefault(root(g), []).append(g)
+    return [sorted(m) for m in groups.values() if len(m) > 1]
+
+
 def improve(plan, rules, assignment, deadline, profile_cache=None):
     seed = int(plan.get('seed', 42))
     rng = Random(seed)
@@ -37,8 +62,23 @@ def improve(plan, rules, assignment, deadline, profile_cache=None):
                 if guest.get('family') and plan.get('groupFamilies', True)}
     family_pairs = sum(n*(n-1)//2 for n in Counter(families.values()).values())
     warm = {g for g, guest in rules.guests.items() if guest.get('warmPreferred')}
+    # Who each guest knows: their family and anyone a together rule seats them with.
+    knows = {g: set() for g in rules.guests}
+    by_family = {}
+    for g, f in families.items():
+        by_family.setdefault(f, []).append(g)
+    for members in by_family.values():
+        for g in members:
+            knows[g].update(m for m in members if m != g)
+    for rule in [*rules.hard, *rules.soft]:
+        if rule['type'] == 'together':
+            members = [g for g in rule.get('guests', []) if g in knows]
+            for g in members:
+                knows[g].update(m for m in members if m != g)
+    # Neighbour wishes stay the lowest priority, so they do not count as knowing someone.
+    groups = together_groups(rules)
     weights = sum(abs(v) for v in preferences.values())
-    evidence = profiles.possible or weights or family_pairs or warm or rules.soft
+    evidence = profiles.possible or weights or family_pairs or warm or rules.soft or any(knows.values())
     attempts = accepted = starts = 0
 
     def moves(changes):
@@ -55,7 +95,9 @@ def improve(plan, rules, assignment, deadline, profile_cache=None):
         heating = sum(rules.chairs[draft[g]].get('warm') is True for g in members if g in warm)
         utility = sum(preferences.get((g, occupant[c]), 0) for g in members
                       for c in adjacency[draft[g]] if c in occupant) if weights else 0
-        return (*fit, pairs, heating, utility)
+        here = set(members)
+        alone = sum(1 for g in members if knows[g] and not knows[g] & here)
+        return (*fit, pairs, heating, utility, alone)
 
     def evaluate():
         stats = rows.values()
@@ -74,7 +116,7 @@ def improve(plan, rules, assignment, deadline, profile_cache=None):
         if weights:
             total += utility / weights
         return dict(after=total, venueFamilyScore=placement, socialScore=social,
-                    neighborUtility=utility, unmetPreferences=unmet)
+                    neighborUtility=utility, unmetPreferences=unmet, aloneGuests=sum(r[6] for r in stats))
 
     def trials():
         guests, chairs = list(draft), list(rules.chairs)
@@ -108,39 +150,115 @@ def improve(plan, rules, assignment, deadline, profile_cache=None):
         current = evaluate()
         if not start:
             before = current['after']
-        if evidence:
-            for a, cid in trials():
+        def attempt(update):
+            """Apply a set of chair changes if it is legal, keeps movement and ranks higher; else undo it."""
+            nonlocal current, accepted, attempts
+            attempts += 1
+            undo = {g: draft[g] for g in update}
+            if old and moves(undo) != moves(update):
+                return False
+            draft.update(update)
+            if not rules.valid(draft, update):
+                draft.update(undo)
+                return False
+            for g, seat in undo.items():
+                if occupant.get(seat) == g:
+                    occupant.pop(seat)
+            occupant.update({seat: g for g, seat in update.items()})
+            touched = {rules.table[c] for c in (*undo.values(), *update.values())}
+            saved = {t: rows[t] for t in touched}
+            for t in touched:
+                rows[t] = metrics(t)
+            candidate = evaluate()
+            if rank(candidate) > rank(current):
+                current = candidate
+                accepted += 1
+                return True
+            draft.update(undo)
+            for g, seat in update.items():
+                if occupant.get(seat) == g:
+                    occupant.pop(seat)
+            occupant.update({seat: g for g, seat in undo.items()})
+            rows.update(saved)
+            return False
+
+        def clusters():
+            """Units that move as one: guests at a table connected by who knows whom. A required
+            together-group is always inside one of these, so it is never split."""
+            for tid, table in rules.tables.items():
+                seated = {occupant[c['id']] for c in table['chairs'] if c['id'] in occupant}
+                seen = set()
+                for g in sorted(seated):
+                    if g in seen or not knows[g] & seated:
+                        continue
+                    unit, todo = [], [g]
+                    while todo:
+                        x = todo.pop()
+                        if x not in seen:
+                            seen.add(x)
+                            unit.append(x)
+                            todo.extend(knows[x] & seated - seen)
+                    if 1 < len(unit) < len(seated):
+                        yield sorted(unit)
+
+        def group_moves():
+            """Move a whole unit to another table, into free chairs or swapping with others there."""
+            moved = False
+            in_group = {g for members in groups for g in members}
+            units = list(clusters())
+            units += [m for m in groups if m not in units]
+            for members in units:
                 if monotonic() >= deadline:
                     break
-                ca, b = draft[a], occupant.get(cid)
-                if ca == cid:
+                if not all(g in draft for g in members):
                     continue
-                attempts += 1
-                update = {a:cid}
-                if b is not None:
-                    update[b] = ca
-                undo = {g: draft[g] for g in update}
-                if old and moves(undo) != moves(update):
+                home = {rules.table[draft[g]] for g in members}
+                if len(home) != 1:
                     continue
-                draft.update(update)
-                if not rules.valid(draft, update):
-                    draft.update(undo)
-                    continue
-                occupant.pop(ca)
-                occupant.update({seat:g for g,seat in update.items()})
-                saved = {t: rows[t] for t in (rules.table[ca],rules.table[cid])}
-                for t in saved:
-                    rows[t] = metrics(t)
-                candidate = evaluate()
-                if preference_key(candidate) > preference_key(current):
-                    current = candidate
-                    accepted += 1
-                else:
-                    draft.update(undo)
-                    occupant.pop(cid)
-                    occupant.update({seat:g for g,seat in undo.items()})
-                    rows.update(saved)
-        if best is None or preference_key(current) > preference_key(best):
+                vacated = [draft[g] for g in members]
+                friends = set().union(*(knows[g] for g in members)) - set(members)
+                for tid in rules.tables:
+                    if tid in home:
+                        continue
+                    chairs = [c['id'] for c in rules.tables[tid]['chairs']]
+                    free = [c for c in chairs if c not in occupant]
+                    # Only tables where the move can help: room for the whole unit, someone it knows,
+                    # or a guest sitting apart from everyone they know, who could take the unit's chairs.
+                    seated = {occupant[c] for c in chairs if c in occupant}
+                    if (len(free) < len(members) and not seated & friends
+                            and not any(knows[x] and not knows[x] & seated for x in seated)):
+                        continue
+                    taken = [c for c in chairs if c in occupant and occupant[c] not in in_group
+                             and not rules.guests[occupant[c]].get('pin')]
+                    # Prefer displacing guests who know nobody at that table.
+                    taken.sort(key=lambda c: bool(knows[occupant[c]] & {occupant.get(x) for x in chairs}))
+                    targets = (free + taken)[:len(members)]
+                    if len(targets) < len(members):
+                        continue
+                    update = dict(zip(members, targets))
+                    displaced = [occupant[c] for c in targets if c in occupant]
+                    update.update(zip(displaced, vacated))
+                    if attempt(update):
+                        moved = True
+                        vacated = [draft[g] for g in members]
+                        break
+            return moved
+
+        if evidence:
+            for round_ in range(4):
+                for a, cid in trials():
+                    if monotonic() >= deadline:
+                        break
+                    ca, b = draft[a], occupant.get(cid)
+                    if ca == cid:
+                        continue
+                    update = {a: cid}
+                    if b is not None:
+                        update[b] = ca
+                    attempt(update)
+                if not groups or monotonic() >= deadline or not group_moves():
+                    break
+        if best is None or rank(current) > rank(best):
             best, winner = current, draft
     assignment.update(winner)
     return dict(seed=seed, starts=starts, attempts=attempts, accepted=accepted,

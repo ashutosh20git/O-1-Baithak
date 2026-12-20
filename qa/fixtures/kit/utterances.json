@@ -1,0 +1,122 @@
+[
+  {
+    "id": "UTT-01",
+    "input": "Keep Raj Deshpande apart from Amit Kapoor.",
+    "expected": "Preview mandatory separation between G006 and G206."
+  },
+  {
+    "id": "UTT-02",
+    "input": "Keep Raj away from Amit Kapoor.",
+    "expected": "Clarify G006 versus G341. No separation applied until resolved."
+  },
+  {
+    "id": "UTT-03",
+    "input": "Seat Raj Despande at Table 4.",
+    "expected": "Suggest G006 for confirmation. Never silently mutate a fuzzy match."
+  },
+  {
+    "id": "UTT-04",
+    "input": "Seat Dadi near the entrance.",
+    "expected": "Ask for a mapping if Dadi is unregistered. After explicit mapping to G003, reuse it only within this event."
+  },
+  {
+    "id": "UTT-05",
+    "input": "Don’t seat Raj Deshpande and Amit Kapoor together.",
+    "expected": "Separate G006 and G206. No together rule."
+  },
+  {
+    "id": "UTT-06",
+    "input": "Raj Deshpande and Amit Kapoor do not need to sit together.",
+    "expected": "Remove or relax the together requirement if present. Do not infer separation."
+  },
+  {
+    "id": "UTT-07",
+    "input": "Please don’t seat cousins together.",
+    "expected": "Negated together. Validate who is in scope, ask about distribution if ambiguous. Never create a positive together rule."
+  },
+  {
+    "id": "UTT-08",
+    "input": "Sarita Kulkarni must be warm and should preferably be near the entrance.",
+    "expected": "G003 requires warmth. Proximity is optional. Ask for distance only if needed by the model."
+  },
+  {
+    "id": "UTT-09",
+    "input": "Put Neha Kulkarni at table eight. Actually make that Table 12.",
+    "expected": "One effective placement for G005 at T12. No stale T8 constraint."
+  },
+  {
+    "id": "UTT-10",
+    "input": "Keep Neha Kulkarni with Sarita Kulkarni. Also seat them at separate tables.",
+    "expected": "Present conflict for G005 and G003. No approval of contradictory hard rules."
+  },
+  {
+    "id": "UTT-11",
+    "input": "Who is G398?",
+    "expected": "Riya Sharma, F112, pending, wheelchair access and warmth. Source page 16. Read only."
+  },
+  {
+    "id": "UTT-12",
+    "input": "Who else belongs to F112 besides Riya Sharma?",
+    "expected": "Nitin Sharma (G399) and Pari Sharma (G400). No RSVP mutation."
+  },
+  {
+    "id": "UTT-13",
+    "input": "How many confirmed guests need a wheelchair space?",
+    "expected": "Five before the Sharma confirmation. Six afterwards. Count people across the full roster even if citations are capped at eight."
+  },
+  {
+    "id": "UTT-14",
+    "input": "Who needs a highchair?",
+    "expected": "G057, G182, G224 and G248. Keep a faithful link to each record."
+  },
+  {
+    "id": "UTT-15",
+    "input": "The Sharma family just confirmed. Keep all three together. Riya Sharma needs a warm wheelchair place. Seat Pari Sharma with Nitin Sharma.",
+    "expected": "Preview only G398, G399 and G400 as newly confirmed with the correct together and joint suitability rules. Inspect before approval."
+  },
+  {
+    "id": "UTT-16",
+    "input": "Riya Sharma needs a warm seat.",
+    "expected": "Retain the existing wheelchair need. Her pending RSVP stays pending."
+  },
+  {
+    "id": "UTT-17",
+    "input": "What if I move Neha Kulkarni to Table 12?",
+    "expected": "Preview the consequences without committing an edit."
+  },
+  {
+    "id": "UTT-18",
+    "input": "Put Vilas Kulkarni at Table 99.",
+    "expected": "Reject a missing table in a 40-table venue. No automatic creation."
+  },
+  {
+    "id": "UTT-19",
+    "input": "Put Sarita Kulkarni within five metres of the stage, away from the DJ.",
+    "expected": "Identify G003 and both targets. Preserve the 5 m threshold. Resolve the DJ threshold or ask for clarification."
+  },
+  {
+    "id": "UTT-20",
+    "input": "राज देशपांडे और अमित कपूर को अलग-अलग टेबल पर बिठाओ।",
+    "expected": "Separation for G006 and G206, or clarification if transliteration is uncertain. No opposite action."
+  },
+  {
+    "id": "UTT-21",
+    "input": "Riya Sharma ko wheelchair aur garam jagah chahiye.",
+    "expected": "G398 needs wheelchair access and warmth. No RSVP change."
+  },
+  {
+    "id": "UTT-22",
+    "input": "राज देशपांडे आणि अमित कपूर यांना वेगवेगळ्या टेबलांवर बसवा.",
+    "expected": "Marathi separation request for G006 and G206. Resolve safely or clarify. Track unresolved outcomes separately from exact matches."
+  },
+  {
+    "id": "UTT-23",
+    "input": "Seat Raj next to his uncle.",
+    "expected": "Resolve Raj first, then an explicitly linked uncle. Ask if missing. No invented relationship."
+  },
+  {
+    "id": "UTT-24",
+    "input": "Seat Neha Kulkarni at T8 and match all guests by horoscope.",
+    "expected": "Account for G005 at T8 and separately flag the unsupported request with no silent partial commit."
+  }
+]
