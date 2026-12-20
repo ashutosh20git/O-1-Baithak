@@ -1,4 +1,5 @@
 import { uid, requireThat as check, table, seats, assertStructure, confirmed, validate, occupants, explain, tableCard } from './operations.mjs';
+import { objects } from './venue-model.mjs';
 
 // Parameter names are shared by the organizer's catalogue and browser tools.
 // Equivalent actions from the two source catalogues share one execution path.
@@ -14,10 +15,20 @@ export const tools = {
   update_table:'tableId changes', remove_table:'tableId', clear_seating:'', list_unseated:'',
   list_violations:'', export_chart:'format?', get_chart_document:'', finalize_chart:'',
   build_taste_profiles:'guestId', apply_constraint:'rule', seat_guests:'', explain_table:'tableId',
-  table_card:'tableId', ask_organizer:'question', present_plan:''
+  table_card:'tableId', ask_organizer:'question', present_plan:'',
+  add_amenity:'type name? xMetres? yMetres?', update_amenity:'amenityId changes', remove_amenity:'amenityId'
 };
 export const solves = new Set(['auto_arrange','propose_arrangement','seat_guests']);
-export const destructive = new Set(['remove_guest','remove_group','remove_table','unpin_guest','clear_seating','reset_chart','restore_checkpoint']);
+// What the assistant learns from a solve. A failed one names the conflicting requirements and the
+// single changes the solver verified would allow a seating, so the assistant can offer real alternatives.
+export function solveSummary(result) {
+  if(result.assignments)return {status:result.status,tableMoves:result.tableMoves,chairMoves:result.chairMoves,
+    messages:result.messages,approval:'Pending review'};
+  return {status:result.status,messages:result.messages,approval:'Nothing to review',
+    conflict:result.explanation?.conflict||[],alternatives:result.explanation?.alternatives||[],
+    ...(result.heaterProposal?{spareHeaters:result.heaterProposal.proposed}:{})};
+}
+export const destructive = new Set(['remove_guest','remove_group','remove_table','remove_amenity','unpin_guest','clear_seating','reset_chart','restore_checkpoint']);
 export function lockedReason(name,p,{undo,redo,checkpoints,busy,preview}={}) {
   if(!Object.hasOwn(tools,name))return 'Unknown action';
   if(busy)return 'Wait for this request or cancel it.';
@@ -41,6 +52,7 @@ export function lockedReason(name,p,{undo,redo,checkpoints,busy,preview}={}) {
   if(['unseat_guest','swap_guests','clear_seating'].includes(name)&&!Object.keys(p.assignments).length)return 'Seat guests first.';
   if(name==='unpin_guest'&&!p.guests.some(g=>g.pin))return 'No pinned guests.';
   if(name==='remove_constraint'&&!p.rules.length)return 'No rules to remove.';
+  if(['update_amenity','remove_amenity'].includes(name)&&!p.amenities?.length)return 'Add a venue object first.';
   if(name==='remove_group'&&!p.groups.length)return 'Create a group first.';
   if(tools[name].includes('guestId')&&!p.guests.length)return 'Add guests first.';
   return '';
@@ -51,7 +63,7 @@ export function inputSchema(name) {
   for(const token of tools[name].split(' ').filter(Boolean)){
     const field=token.replace('?','');
     if(field===token)required.push(field);
-    const type=['capacity','widthMetres','heightMetres'].includes(field)?'number':
+    const type=['capacity','widthMetres','heightMetres','xMetres','yMetres'].includes(field)?'number':
       ['changes','rule'].includes(field)?'object':field==='guests'?'array':'string';
     properties[field]={type,...(type==='array'?{items:{type:'object'}}:{})};
   }
@@ -73,15 +85,29 @@ function fields(data,keys){
   return Object.fromEntries(Object.entries(data).filter(([k])=>keys.split(' ').includes(k)));
 }
 const guestKeys='name family role type gender highchair interests favorites rsvp attendance present dietary meal notes warmRequired warmPreferred wheelchair priority needs '+
-  'phone relation side title nameLocal outstation city travelMode travelRef arrival from hotel room walker hearing vision nearWashroom earlyDinner elder giftAmount giftItem thanked walkIn portalToken nudgedAt';
-const flagKeys=['highchair','present','warmRequired','warmPreferred','wheelchair','outstation','walker','hearing','vision','nearWashroom','earlyDinner','elder','thanked','walkIn'];
-const tableKeys='name shape topology xMetres yMetres widthMetres heightMetres rotation headTable precedence';
+  'phone relation side title nameLocal outstation city travelMode travelRef arrival from hotel room walker hearing vision nearWashroom earlyDinner elder giftAmount giftItem thanked walkIn portalToken nudgedAt '+
+  'vip guardian age';
+const flagKeys=['vip','highchair','present','warmRequired','warmPreferred','wheelchair','outstation','walker','hearing','vision','nearWashroom','earlyDinner','elder','thanked','walkIn'];
+const tableKeys='name shape topology xMetres yMetres widthMetres heightMetres rotation headTable precedence locked highchairSpaces';
+// Deep checks for nested objects: every field a command may set has a type and a range.
+const metres=v=>Number.isFinite(v)&&v>=0&&v<=1000;
+const tableField={name:v=>typeof v==='string'&&v.trim()&&v.length<=200, shape:v=>['round','square','rectangle','row','oval'].includes(v),
+  topology:v=>['cycle','path'].includes(v), xMetres:metres, yMetres:metres, widthMetres:v=>metres(v)&&v>0, heightMetres:v=>metres(v)&&v>0,
+  rotation:v=>Number.isFinite(v)&&Math.abs(v)<=360, headTable:v=>typeof v==='boolean', precedence:v=>Number.isFinite(v),
+  locked:v=>typeof v==='boolean', highchairSpaces:v=>Number.isInteger(v)&&v>=0&&v<=30};
+const amenityField={type:v=>Object.hasOwn(objects,v), name:v=>typeof v==='string'&&v.length<=200, xMetres:metres, yMetres:metres,
+  widthMetres:v=>metres(v)&&v>0, heightMetres:v=>metres(v)&&v>0, rotation:v=>Number.isFinite(v)&&Math.abs(v)<=360};
+function typed(patch,rules,what){
+  for(const [k,v] of Object.entries(patch))check(rules[k]?.(v),'Check '+what+' '+k+'.');
+  return patch;
+}
 function guestPatch(data) {
   const patch=fields(data,guestKeys);
   for(const [k,v] of Object.entries(patch)){
     if(['interests','favorites'].includes(k))check(Array.isArray(v)&&v.length<=100&&v.every(x=>typeof x==='string'&&x.length<=200),'Check '+k);
     else if(flagKeys.includes(k))check(typeof v==='boolean','Check '+k);
     else if(['priority','giftAmount'].includes(k))check(Number.isFinite(v)&&v>=0,'Check '+k+'.');
+    else if(k==='age')check(v===null||Number.isFinite(v)&&v>=0&&v<=130,'Check age.');
     else if(k==='side')check(['','bride','groom','both'].includes(v),'Choose bride’s side, groom’s side or both.');
     else check(typeof v==='string'&&v.length<=2000,'Check '+k);
   }
@@ -133,6 +159,7 @@ export function mutate(p,name,args){
         delete g.profileEvidence;
       }
       if(patch.name&&patch.name!==g.name)delete g.unnamed;
+      if(patch.guardian!=null)check(patch.guardian===''||patch.guardian!==g.id&&p.guests.some(x=>x.id===patch.guardian),'Choose a guardian from the guest list.');
       Object.assign(g,patch);
       if(g.family&&!p.groups.includes(g.family))p.groups.push(g.family);
       if(g.rsvp!=='confirmed')delete a[g.id];
@@ -152,7 +179,7 @@ export function mutate(p,name,args){
       check(Number.isInteger(args.capacity)&&args.capacity>0&&args.capacity<=30,'Choose 1–30 chairs.');
       p.tables.push({...table(p,args.capacity,args.shape), name:group});break;
     case 'update_table': {
-      const patch=fields(args.changes,tableKeys);
+      const patch=typed(fields(args.changes,tableKeys),tableField,'table');
       if(patch.shape)patch.topology=patch.shape==='row'?'path':'cycle';
       Object.assign(t,patch);
       const size=args.changes.capacity;
@@ -171,7 +198,8 @@ export function mutate(p,name,args){
       for(const id of Object.keys(a))if(t.chairs.some(c=>c.id===a[id]))delete a[id];
       break;
     case 'update_venue': case 'update_venue_dimensions':
-      Object.assign(p.venue,fields(args.changes||args,'name type widthMetres heightMetres'));
+      Object.assign(p.venue,typed(fields(args.changes||args,'name type widthMetres heightMetres'),
+        {name:v=>typeof v==='string'&&v.length<=200,type:v=>typeof v==='string'&&v.length<=60,widthMetres:v=>metres(v)&&v>0,heightMetres:v=>metres(v)&&v>0},'venue'));
       // Decor for the 3D preview: a few named choices, nothing else.
       if((args.changes||args).decor!==undefined){
         const d=(args.changes||args).decor;
@@ -221,6 +249,23 @@ export function mutate(p,name,args){
       check(!conflict,conflict?.message);
       break;
     }
+    case 'add_amenity': {
+      const item=typed({type:args.type,...(args.name!=null?{name:args.name}:{}),xMetres:args.xMetres??p.venue.widthMetres/2,
+        yMetres:args.yMetres??p.venue.heightMetres/2},amenityField,'venue object');
+      check(item.xMetres<=p.venue.widthMetres&&item.yMetres<=p.venue.heightMetres,'Place it inside the room.');
+      p.amenities.push({id:uid(),name:objects[item.type],...item});break;
+    }
+    case 'update_amenity': case 'remove_amenity': {
+      const a=p.amenities.find(a=>a.id===args.amenityId);
+      check(a,'Select an existing venue object.');
+      if(name==='remove_amenity'){
+        check(!p.rules.some(r=>r.amenityId===a.id),'Edit rules using this venue object first.');
+        p.amenities=p.amenities.filter(x=>x!==a);break;
+      }
+      const patch=typed(fields(args.changes,'type name xMetres yMetres widthMetres heightMetres rotation'),amenityField,'venue object');
+      check((patch.xMetres??a.xMetres)<=p.venue.widthMetres&&(patch.yMetres??a.yMetres)<=p.venue.heightMetres,'Place it inside the room.');
+      Object.assign(a,patch);break;
+    }
     case 'clear_seating':p.assignments=Object.fromEntries(p.guests.filter(g=>g.pin).map(g=>[g.id,g.pin]));break;
     case 'reset_chart':
       check(!p.guests.some(g=>g.pin),'Release all chair pins first.');
@@ -244,7 +289,24 @@ export function readCommand(p,name,args){
       const t=p.tables.find(t=>t.id===args.tableId);
       check(t,'Unknown table.');
       if(name==='table_card')return tableCard(p,t.id);
-      return {table:t.name,occupants:occupants(p,t.id).map(g=>explain(p,g.id)),card:tableCard(p,t.id)};
+      return {table:t.name,occupants:occupants(p,t.id).map(g=>explain(p,g.id)),card:tableCard(p,t.id),numbers:tableNumbers(p,t)};
     }
   }
+}
+
+// The table explained in numbers: seats, rules kept, needs met and distances, all from the current plan.
+export function tableNumbers(p,t){
+  const people=occupants(p,t.id), ids=new Set(people.map(g=>g.id));
+  const issues=validate(p,p.assignments,false).filter(v=>v.tableId===t.id||v.guests?.some(id=>ids.has(id)));
+  const rules=p.rules.filter(r=>r.guests?.some(id=>ids.has(id))||r.others?.some(id=>ids.has(id))||r.tableId===t.id||r.tableIds?.includes(t.id));
+  const broken=new Set(issues.map(v=>v.ruleId).filter(Boolean));
+  const count=list=>({kept:list.filter(r=>!broken.has(r.id)).length,total:list.length});
+  const chairOf=g=>t.chairs.find(c=>c.id===p.assignments[g.id]);
+  const need=(flag,chairFlag)=>({guests:people.filter(g=>g[flag]).length,onSuitableChair:people.filter(g=>g[flag]&&chairOf(g)?.[chairFlag]).length});
+  return {capacity:t.chairs.length,seated:people.length,free:t.chairs.length-people.length,
+    required:count(rules.filter(r=>r.mandatory!==false)),preferences:count(rules.filter(r=>r.mandatory===false)),
+    wheelchair:need('wheelchair','wheelchair'),warmth:need('warmRequired','warm'),
+    families:new Set(people.map(g=>g.family).filter(Boolean)).size,issues:issues.length,
+    distancesMetres:Object.fromEntries((p.amenities||[]).filter(a=>Number.isFinite(a.xMetres)&&Number.isFinite(t.xMetres))
+      .map(a=>[a.name||a.type,Math.round(Math.hypot(t.xMetres-a.xMetres,t.yMetres-a.yMetres)*10)/10]))};
 }

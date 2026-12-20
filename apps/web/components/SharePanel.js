@@ -81,7 +81,7 @@ export default function SharePanel({ plan, preview, onOpen, onStatus }) {
       if (['create','accept','transfer','member','acceptOwnership'].includes(action)) setDirectory(null);
       setShared(result);
       setHistory([]);
-      setError('');
+      setError(result.ignored === 'stale' ? 'A newer arrival mark from another entrance was kept.' : '');
       onStatus?.(editable(result.role) ? describe(result) : 'Local draft · shared view in Sharing');
       return true;
     } catch (err) {
@@ -212,7 +212,9 @@ function Operational({event, run}) {
     {event.role==='coordinator'&&<p>Arrival changes leave seats reserved. Ask a planner to release a cancellation.</p>}
     <div className="planner-scroll">
       {guests.map(g => {
-        const update = (field, value) => run('guest', {guestId:g.id, field, value});
+        // A door mark carries its tap time and an ID, so a retry or a late replay never overrides a newer mark.
+        const update = (field, value) => run('guest', {guestId:g.id, field, value,
+          ...(field === 'attendance' ? {observedAt: Math.floor(Date.now() / 1000), requestId: crypto.randomUUID()} : {})});
         return <div className="planner-line" key={g.id}>
           <span>{g.name} · {g.seat || 'Waiting'}<small>{g.meal} {g.dietary}</small></span>
           {event.role === 'coordinator' && <select aria-label={'Attendance for ' + g.name} value={g.attendance || (g.present ? 'present' : 'expected')}

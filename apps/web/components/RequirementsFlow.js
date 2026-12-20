@@ -11,6 +11,7 @@ import VoiceInput from './VoiceInput';
 import { joinSpeech } from './speech.mjs';
 import { mergeFacts } from './seating-chat.mjs';
 import { addAnswer, askMap, attachList, chatRequest } from './chat-context.mjs';
+import { importDocument } from './import-jobs.mjs';
 import MapMessage, { MapWindow } from './MapMessage';
 import GuestGraph from './GuestGraph';
 
@@ -172,12 +173,18 @@ export default function RequirementsFlow({plan, onChat, navigate, command, reque
     try {
       const result = await storeFile(file, controller.signal);
       setBusy('Linking guests, families and seating needs…');
-      const { guests, unresolved, warnings, graphKey } = await post('import', { key: result.key }, controller.signal);
+      const { guests, unresolved, warnings, graphKey, duplicates=[], skipped=[] } = await importDocument(result.key, controller.signal, post);
       if (!guests.length || guests.length + plan.guests.length > MAX_GUESTS)
         throw new Error(guests.length ? 'The combined list exceeds the guest limit.' : 'No names found. Check the Name column.');
-      const issues=unresolved.map(x=>'Row '+x.row+' · '+x.reason);
-      if(issues.length&&!confirm('Keep '+guests.length+' valid rows and review '+issues.length+' unresolved rows?'))return;
-      changeDocument({fileName:result.fileName,graphKey,guests:guests.map(g=>({...g,id:uid()})),warnings:warnings||[]},issues);
+      const issues=unresolved.map(x=>(x.page?'Page '+x.page+', line ':x.sheet?x.sheet+', row ':'Row ')+x.row+' · '+x.reason);
+      const review=[issues.length&&issues.length+' rows need review',duplicates.length&&duplicates.length+' names appear more than once',
+        skipped.length&&skipped.length+' heading or footer lines were skipped'].filter(Boolean);
+      if(review.length&&!confirm('Keep '+guests.length+' guests? '+review.join('; ')+'.'))return;
+      // Imported IDs are stable across re-imports of the same list. A clash with a guest already in the plan gets a fresh one.
+      const prior=new Set(draft.document?.guests.map(g=>g.id));
+      const taken=new Set(plan.guests.filter(g=>!prior.has(g.id)).map(g=>g.id));
+      changeDocument({fileName:result.fileName,graphKey,guests:guests.map(g=>({...g,id:g.id&&!taken.has(g.id)?g.id:uid()})),
+        warnings:warnings||[],duplicates,skipped:skipped.slice(0,100)},issues);
       dialog.current.close();
     } catch (err) { if (!controller.signal.aborted) setError(err.message); }
     finally { setBusy(''); }

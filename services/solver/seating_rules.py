@@ -12,7 +12,11 @@ def _number(value):
 def suitable(guest, chair):
     return ((not guest.get('pin') or guest['pin'] == chair['id'])
             and (not guest.get('warmRequired') or chair.get('warm') is True)
-            and (not guest.get('wheelchair') or chair.get('wheelchair') is True))
+            and (not guest.get('wheelchair') or chair.get('wheelchair') is True)
+            # Care facts from baithak.care: locked tables, highchair spaces, no infant in a draught.
+            and (not chair.get('locked') or guest.get('pin') == chair['id'])
+            and (not guest.get('highchairRequired') or chair.get('highchair') is True)
+            and (not chair.get('draught') or guest.get('type') != 'infant'))
 
 
 class SeatingRules:
@@ -150,7 +154,8 @@ class SeatingRules:
         if rule['type'] == 'apart':
             return len(set(tables)) == len(tables)
         if rule['type'] == 'separate':
-            return not set(tables) & {self.table[assignment[g]] for g in rule['others']}
+            # Partial seatings (the greedy seed) compare only the other side's people seated so far.
+            return not set(tables) & {self.table[assignment[g]] for g in rule['others'] if g in assignment}
         return all(t in rule['allowed'] for t in tables) and (
             rule['type'] != 'distribution' or max(Counter(tables).values()) <= rule['limit'])
 

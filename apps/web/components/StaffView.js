@@ -31,6 +31,8 @@ export default function StaffView() {
       const kinds = Object.keys(fn.kinds).filter(k => fn.totals[k]);
       return <section className="gp-card" key={i}>
         <div className="gp-fn"><h2>{fn.fn}</h2><span className="gp-status confirmed">{fn.plates} plates</span></div>
+        {fn.draft === false && <p className="gp-muted">From approved revision {fn.revision}{fn.live && fn.live.plates !== fn.plates ? `. Confirmed now: ${fn.live.plates} plates` : ''}</p>}
+        {fn.draft && <p className="gp-muted">Draft plan, not yet approved. Counts may change.</p>}
         {fn.locked && <p className="gp-muted">Counts locked {new Date(fn.locked.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</p>}
         <div className="gp-seat">{kinds.map(k => <div key={k}><small>{fn.kinds[k]}</small><b>{fn.totals[k]}</b></div>)}
           <div><small>Children</small><b>{fn.totals.kids}</b></div><div><small>Highchairs</small><b>{fn.totals.highchairs}</b></div></div>

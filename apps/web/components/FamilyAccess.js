@@ -59,9 +59,15 @@ export default function FamilyAccess({event,run}) {
         show({version:event.version,assignments:result.assignments});
       }else{
         const config=await post('interpret',{action:'config'});
-        if(!confirm('Share this seating instruction, guest names, families and table labels with '+config.provider+'?'))return;
+        // Read on our own server when no model is set up: nothing to share, so nothing to ask.
+        if(config.shares!==false&&!confirm('Share this seating instruction, guest names, families and table labels with '+config.provider+'?'))return;
+        const local=config.provider==='local';
         let result=await post('interpret',{requirements:text, interpretationProvider:config.provider,
-          guests:plan.guests.map(({id,name,family})=>({id,name,family})),tables:plan.tables.map(({id,name})=>({id,name}))});
+          guests:plan.guests.map(({id,name,family,side,relation,type,role,wheelchair,warmRequired})=>local?
+            {id,name,family,side,relation,type,role,wheelchair,warmRequired}:{id,name,family}),
+          tables:plan.tables.map(({id,name,xMetres,yMetres,headTable})=>local?{id,name,xMetres,yMetres,headTable}:{id,name}),
+          ...(local?{amenities:(plan.amenities||[]).map(({id,name,type,xMetres,yMetres})=>({id,name,type,xMetres,yMetres})),
+            venue:plan.venue,rules:(plan.rules||[]).map(({id,type,guests,others,tableId})=>({id,type,guests,others,tableId}))}:{})});
         for(let i=0;result.job&&i<70;i++){
           await new Promise(r=>setTimeout(r,2000));
           result=await post('interpret',{action:'poll',job:result.job});

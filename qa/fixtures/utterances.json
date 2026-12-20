@@ -1,0 +1,934 @@
+{
+ "note": "Synthetic. Guest IDs are the roster's Guest ID column. @group means every guest in that group, computed from the imported rows.",
+ "roles": {
+  "G101": "Photographer",
+  "G102": "Photographer"
+ },
+ "tables": "40 tables, 'Table 1'..'Table 40', ids t1..t40, 8 across at 4 m, rows 5 m apart; t1 is the head table",
+ "amenities": [
+  {
+   "id": "a-stage",
+   "name": "Stage",
+   "type": "stage",
+   "xMetres": 18,
+   "yMetres": 0
+  },
+  {
+   "id": "a-ent",
+   "name": "Main entrance",
+   "type": "entrance",
+   "xMetres": 0,
+   "yMetres": 30
+  },
+  {
+   "id": "a-dj",
+   "name": "DJ",
+   "type": "dj",
+   "xMetres": 36,
+   "yMetres": 10
+  },
+  {
+   "id": "a-wc",
+   "name": "Washroom",
+   "type": "washroom",
+   "xMetres": 36,
+   "yMetres": 28
+  }
+ ],
+ "venue": {
+  "widthMetres": 36,
+  "heightMetres": 30
+ },
+ "rules": [
+  {
+   "id": "r1",
+   "type": "together",
+   "guests": [
+    "G005",
+    "G006"
+   ]
+  },
+  {
+   "id": "r2",
+   "type": "fixed_table",
+   "guests": [
+    "G341"
+   ],
+   "tableId": "t3"
+  },
+  {
+   "id": "r3",
+   "type": "apart",
+   "guests": [
+    "G120",
+    "G287"
+   ]
+  }
+ ],
+ "utterances": [
+  {
+   "id": "U001",
+   "text": "Seat Raj Ghosh with Neha Kulkarni",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": [
+       "G341",
+       "G005"
+      ],
+      "mandatory": true
+     }
+    ]
+   },
+   "checks": [
+    "N01",
+    "N02",
+    "N03"
+   ]
+  },
+  {
+   "id": "U002",
+   "text": "Keep Raj Deshpande and Raj Ghosh together",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": [
+       "G006",
+       "G341"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N03"
+   ]
+  },
+  {
+   "id": "U003",
+   "text": "Don't seat Raj Ghosh with Neha Kulkarni",
+   "expect": {
+    "rules": [
+     {
+      "type": "apart",
+      "guests": [
+       "G341",
+       "G005"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N12"
+   ]
+  },
+  {
+   "id": "U004",
+   "text": "Raj Ghosh should never sit with Raj Deshpande",
+   "expect": {
+    "rules": [
+     {
+      "type": "apart",
+      "guests": [
+       "G341",
+       "G006"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N12"
+   ]
+  },
+  {
+   "id": "U005",
+   "text": "Keep Raj Ghosh and Raj Deshpande apart",
+   "expect": {
+    "rules": [
+     {
+      "type": "apart",
+      "guests": [
+       "G341",
+       "G006"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "U006",
+   "text": "Seat Raj with Neha Kulkarni",
+   "expect": {
+    "unresolved": [
+     "Clarify which “raj”"
+    ]
+   },
+   "checks": [
+    "N08",
+    "N07"
+   ]
+  },
+  {
+   "id": "U007",
+   "text": "Seat Ravi Kumar with Raj Ghosh",
+   "expect": {
+    "unresolved": [
+     "“Ravi” is not on the guest list"
+    ]
+   },
+   "checks": [
+    "N27"
+   ]
+  },
+  {
+   "id": "U008",
+   "text": "Seat Raj Gosh with Neha Kulkarni",
+   "expect": {
+    "unresolved": [
+     "Clarify which “raj”"
+    ]
+   },
+   "checks": [
+    "N06",
+    "N27"
+   ]
+  },
+  {
+   "id": "U009",
+   "text": "Put Raj Ghosh at table 5",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G341"
+      ],
+      "tableId": "t5"
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "U010",
+   "text": "Put Raj Ghosh at table five",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G341"
+      ],
+      "tableId": "t5"
+     }
+    ]
+   },
+   "checks": [
+    "N02"
+   ]
+  },
+  {
+   "id": "U011",
+   "text": "Put Raj Ghosh at the head table",
+   "expect": {
+    "rules": [
+     {
+      "type": "head_table",
+      "guests": [
+       "G341"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "U012",
+   "text": "Seat Neha Kulkarni at the main table",
+   "expect": {
+    "rules": [
+     {
+      "type": "head_table",
+      "guests": [
+       "G005"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "U013",
+   "text": "Seat the photographers at tables 39 and 40",
+   "expect": {
+    "rules": [
+     {
+      "type": "role",
+      "guests": [],
+      "role": "photographer",
+      "tableIds": [
+       "t39",
+       "t40"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14",
+    "N19"
+   ]
+  },
+  {
+   "id": "U014",
+   "text": "Spread the grandparents across tables 1 to 4",
+   "expect": {
+    "rules": [
+     {
+      "type": "distribution",
+      "guests": "@elder",
+      "tableIds": [
+       "t1",
+       "t2",
+       "t3",
+       "t4"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14",
+    "N19"
+   ]
+  },
+  {
+   "id": "U015",
+   "text": "Distribute the kids evenly across all tables",
+   "expect": {
+    "rules": [
+     {
+      "type": "distribution",
+      "guests": "@child",
+      "tableIds": "@all"
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "U016",
+   "text": "Seat Raj Deshpande before Raj Ghosh",
+   "expect": {
+    "rules": [
+     {
+      "type": "precedence",
+      "guests": [
+       "G006",
+       "G341"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "U017",
+   "text": "Seat Raj Ghosh after Raj Deshpande",
+   "expect": {
+    "rules": [
+     {
+      "type": "precedence",
+      "guests": [
+       "G006",
+       "G341"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "U018",
+   "text": "Keep Raj Ghosh near the stage within 6 metres",
+   "expect": {
+    "rules": [
+     {
+      "type": "proximity",
+      "guests": [
+       "G341"
+      ],
+      "amenityId": "a-stage",
+      "direction": "near",
+      "distanceMetres": 6.0
+     }
+    ]
+   },
+   "checks": [
+    "N14",
+    "N18"
+   ]
+  },
+  {
+   "id": "U019",
+   "text": "Keep Raj Ghosh far from the DJ, at least 10 m",
+   "expect": {
+    "rules": [
+     {
+      "type": "proximity",
+      "guests": [
+       "G341"
+      ],
+      "amenityId": "a-dj",
+      "direction": "far",
+      "distanceMetres": 10.0
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "U020",
+   "text": "Keep the kids near the stage if possible",
+   "expect": {
+    "rules": [
+     {
+      "type": "proximity",
+      "guests": "@child",
+      "amenityId": "a-stage",
+      "direction": "near",
+      "mandatory": false
+     }
+    ]
+   },
+   "checks": [
+    "N15"
+   ]
+  },
+  {
+   "id": "U021",
+   "text": "Keep Raj Ghosh near the stage",
+   "expect": {
+    "unresolved": [
+     "How close is near?"
+    ]
+   },
+   "checks": [
+    "N15"
+   ]
+  },
+  {
+   "id": "U022",
+   "text": "Ideally seat Raj Ghosh with Neha Kulkarni",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": [
+       "G341",
+       "G005"
+      ],
+      "mandatory": false
+     }
+    ]
+   },
+   "checks": [
+    "N15"
+   ]
+  },
+  {
+   "id": "U023",
+   "text": "Raj Ghosh must sit with Neha Kulkarni",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": [
+       "G341",
+       "G005"
+      ],
+      "mandatory": true
+     }
+    ]
+   },
+   "checks": [
+    "N15"
+   ]
+  },
+  {
+   "id": "U024",
+   "text": "Keep the bride side and groom side apart",
+   "expect": {
+    "rules": [
+     {
+      "type": "separate",
+      "guests": "@bride",
+      "others": "@groom"
+     }
+    ]
+   },
+   "checks": [
+    "N14",
+    "N19"
+   ]
+  },
+  {
+   "id": "U025",
+   "text": "Keep the Kulkarni family together",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": "@surname:Kulkarni"
+     }
+    ]
+   },
+   "checks": [
+    "N04"
+   ]
+  },
+  {
+   "id": "U026",
+   "text": "Seat the elders at the front",
+   "expect": {
+    "rules": [
+     {
+      "type": "distribution",
+      "guests": "@elder",
+      "tableIds": "@zone:front"
+     }
+    ]
+   },
+   "checks": [
+    "N18"
+   ]
+  },
+  {
+   "id": "U027",
+   "text": "Seat Raj Ghosh at the back",
+   "expect": {
+    "rules": [
+     {
+      "type": "distribution",
+      "guests": [
+       "G341"
+      ],
+      "tableIds": "@zone:back"
+     }
+    ]
+   },
+   "checks": [
+    "N18"
+   ]
+  },
+  {
+   "id": "U028",
+   "text": "Raj Ghosh needs a wheelchair",
+   "expect": {
+    "needs": [
+     {
+      "guestId": "G341",
+      "wheelchair": true
+     }
+    ]
+   },
+   "checks": [
+    "N02",
+    "N16"
+   ]
+  },
+  {
+   "id": "U029",
+   "text": "Neha Kulkarni feels the cold and needs warmth",
+   "expect": {
+    "needs": [
+     {
+      "guestId": "G005",
+      "warmRequired": true
+     }
+    ]
+   },
+   "checks": [
+    "N16"
+   ]
+  },
+  {
+   "id": "U030",
+   "text": "Put Raj Ghosh at table 5. Also keep Neha Kulkarni and Raj Deshpande together",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G341"
+      ],
+      "tableId": "t5"
+     },
+     {
+      "type": "together",
+      "guests": [
+       "G005",
+       "G006"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N13"
+   ]
+  },
+  {
+   "id": "U031",
+   "text": "Seat Raj Ghosh at table 5 and put them near the stage within 6 metres",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G341"
+      ],
+      "tableId": "t5"
+     },
+     {
+      "type": "proximity",
+      "guests": [
+       "G341"
+      ],
+      "amenityId": "a-stage",
+      "direction": "near",
+      "distanceMetres": 6.0
+     }
+    ]
+   },
+   "checks": [
+    "N10",
+    "N11",
+    "N13"
+   ]
+  },
+  {
+   "id": "U032",
+   "text": "Put Neha Kulkarni at table 7, and seat Raj Deshpande there too",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G005"
+      ],
+      "tableId": "t7"
+     },
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G006"
+      ],
+      "tableId": "t7"
+     }
+    ]
+   },
+   "checks": [
+    "N10"
+   ]
+  },
+  {
+   "id": "U033",
+   "text": "Remove the rule about Raj Ghosh",
+   "expect": {
+    "edits": [
+     {
+      "op": "remove",
+      "ruleId": "r2"
+     }
+    ]
+   },
+   "checks": [
+    "N21"
+   ]
+  },
+  {
+   "id": "U034",
+   "text": "Cancel the together rule for Neha Kulkarni",
+   "expect": {
+    "edits": [
+     {
+      "op": "remove",
+      "ruleId": "r1"
+     }
+    ]
+   },
+   "checks": [
+    "N21"
+   ]
+  },
+  {
+   "id": "U035",
+   "text": "Actually seat Raj Ghosh at table 9 instead",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G341"
+      ],
+      "tableId": "t9"
+     }
+    ],
+    "edits": [
+     {
+      "op": "remove",
+      "ruleId": "r2"
+     }
+    ]
+   },
+   "checks": [
+    "N20"
+   ]
+  },
+  {
+   "id": "U036",
+   "text": "Remove the rule about Pari Sharma",
+   "expect": {
+    "unresolved": [
+     "No earlier rule matches"
+    ]
+   },
+   "checks": [
+    "N21",
+    "N27"
+   ]
+  },
+  {
+   "id": "U037",
+   "text": "Seat Raj Ghosh at table 55",
+   "expect": {
+    "unresolved": [
+     "That table is not in this room"
+    ]
+   },
+   "checks": [
+    "N27"
+   ]
+  },
+  {
+   "id": "U038",
+   "text": "Raj Ghosh aur Neha Kulkarni ko saath bithao",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": [
+       "G341",
+       "G005"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N31"
+   ]
+  },
+  {
+   "id": "U039",
+   "text": "Raj Ghosh ko Neha Kulkarni se alag rakho",
+   "expect": {
+    "rules": [
+     {
+      "type": "apart",
+      "guests": [
+       "G341",
+       "G005"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N31",
+    "N12"
+   ]
+  },
+  {
+   "id": "U040",
+   "text": "Raj Ghosh ko DJ se door rakho, agar ho sake",
+   "expect": {
+    "rules": [
+     {
+      "type": "proximity",
+      "guests": [
+       "G341"
+      ],
+      "amenityId": "a-dj",
+      "direction": "far",
+      "mandatory": false
+     }
+    ]
+   },
+   "checks": [
+    "N31",
+    "N15"
+   ]
+  },
+  {
+   "id": "U041",
+   "text": "Raj Ghosh ko table 4 par bithao",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G341"
+      ],
+      "tableId": "t4"
+     }
+    ]
+   },
+   "checks": [
+    "N31"
+   ]
+  },
+  {
+   "id": "U042",
+   "text": "राज घोष को नेहा कुलकर्णी के साथ बिठाओ",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": [
+       "G341",
+       "G005"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N30"
+   ]
+  },
+  {
+   "id": "U043",
+   "text": "राज घोष और नेहा कुलकर्णी को अलग रखो",
+   "expect": {
+    "rules": [
+     {
+      "type": "apart",
+      "guests": [
+       "G341",
+       "G005"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N30",
+    "N12"
+   ]
+  },
+  {
+   "id": "U044",
+   "text": "दादी को मंच के पास बिठाओ, अगर हो सके",
+   "expect": {
+    "rules": [
+     {
+      "type": "proximity",
+      "guests": "@elder",
+      "amenityId": "a-stage",
+      "direction": "near",
+      "mandatory": false
+     }
+    ]
+   },
+   "checks": [
+    "N30",
+    "N15"
+   ]
+  },
+  {
+   "id": "U045",
+   "text": "Seat @6 with @341",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": [
+       "G006",
+       "G341"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N02"
+   ]
+  },
+  {
+   "id": "U046",
+   "text": "Put the wheelchair users near the entrance within 8 metres",
+   "expect": {
+    "rules": [
+     {
+      "type": "proximity",
+      "guests": "@wheelchair",
+      "amenityId": "a-ent",
+      "direction": "near",
+      "distanceMetres": 8.0
+     }
+    ]
+   },
+   "checks": [
+    "N19"
+   ]
+  },
+  {
+   "id": "U047",
+   "text": "Make the room look festive",
+   "expect": {
+    "unresolved": [
+     "into a seating rule"
+    ]
+   },
+   "checks": [
+    "N27"
+   ]
+  },
+  {
+   "id": "U048",
+   "text": "Seat Raj Ghosh at tables 3 or 4",
+   "expect": {
+    "unresolved": [
+     "Choose one table"
+    ]
+   },
+   "checks": [
+    "N08"
+   ]
+  },
+  {
+   "id": "U049",
+   "text": "Don't put Raj Ghosh at table 3",
+   "expect": {
+    "unresolved": [
+     "keep guests off one table"
+    ]
+   },
+   "checks": [
+    "N12"
+   ]
+  }
+ ]
+}

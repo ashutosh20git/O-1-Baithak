@@ -56,3 +56,62 @@ test('portal publishes, accepts guest replies and returns them to the planner', 
   assert.equal(staff.meals[0].veg, 12);
   assert.equal(staff.token, undefined);
 });
+
+test('ledger H13: revoked and expired links stop working; duplicate tokens are refused', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'portal-'));
+  const portal = await createPortalHandler({ dir });
+  const two = { ...snapshot, guests: [...snapshot.guests, { ...snapshot.guests[0], token: 'guest-token-2', id: 'g2', name: 'Ravi' }] };
+  assert.equal((await call(portal, 'weddings/wedding-key-2', { method: 'PUT', body: two })).status, 200);
+  assert.equal((await call(portal, 'guest/guest-token-2')).status, 200);
+  // Republishing without Ravi's token revokes only his link.
+  assert.equal((await call(portal, 'weddings/wedding-key-2', { method: 'PUT', body: snapshot })).status, 200);
+  assert.equal((await call(portal, 'guest/guest-token-2')).status, 404);
+  assert.equal((await call(portal, 'guest/guest-token-1')).status, 200);
+  const past = { ...snapshot, wedding: { ...snapshot.wedding, expiresAt: '2000-01-01T00:00:00Z' } };
+  assert.equal((await call(portal, 'weddings/wedding-key-2', { method: 'PUT', body: past })).status, 200);
+  assert.equal((await call(portal, 'guest/guest-token-1')).status, 410);
+  assert.equal((await call(portal, 'guest/guest-token-1/rsvp', { method: 'POST', body: { functions: { fn2: 'declined' } } })).status, 410);
+  assert.equal((await call(portal, 'staff/staff-token-1')).status, 410);
+  // The planner can still read the inbox after expiry.
+  assert.equal((await call(portal, 'weddings/wedding-key-2/inbox')).status, 200);
+  const twin = { ...snapshot, guests: [snapshot.guests[0], { ...snapshot.guests[0], id: 'g9' }] };
+  assert.equal((await call(portal, 'weddings/wedding-key-2', { method: 'PUT', body: twin })).status, 400);
+  const bad = { ...snapshot, wedding: { ...snapshot.wedding, expiresAt: 'soon' } };
+  assert.equal((await call(portal, 'weddings/wedding-key-2', { method: 'PUT', body: bad })).status, 400);
+});
+
+test('ledger H13: one wedding key cannot read another wedding through a guest token', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'portal-'));
+  const portal = await createPortalHandler({ dir });
+  await call(portal, 'weddings/wedding-key-a', { method: 'PUT', body: snapshot });
+  const other = { ...snapshot, wedding: { name: 'Other' }, guests: [{ ...snapshot.guests[0], token: 'other-token-1' }], staff: { token: 'other-staff-1' } };
+  await call(portal, 'weddings/wedding-key-b', { method: 'PUT', body: other, key: 'second-planner-secret-1' });
+  assert.equal((await (await call(portal, 'guest/other-token-1')).json()).wedding.name, 'Other');
+  assert.equal((await call(portal, 'weddings/wedding-key-a/inbox', { key: 'second-planner-secret-1' })).status, 403);
+  // A token already used by another wedding cannot be claimed.
+  const steal = { ...snapshot, guests: [{ ...snapshot.guests[0], token: 'other-token-1' }] };
+  assert.equal((await call(portal, 'weddings/wedding-key-a', { method: 'PUT', body: steal })).status, 409);
+});
+
+test('ledger L06-L12: retried and replayed replies are stored once; the latest tap wins', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'portal-'));
+  const portal = await createPortalHandler({ dir });
+  await call(portal, 'weddings/wedding-key-r', { method: 'PUT', body: snapshot });
+  const requestId = '0b6a5c1e-1111-4222-8333-944455556666';
+  const early = new Date(Date.now() - 3600e3).toISOString(), late = new Date(Date.now() - 60e3).toISOString();
+  // Online reply made later reaches the server first; the queued, older reply arrives after reconnecting.
+  await call(portal, 'guest/guest-token-1/rsvp', { method: 'POST', body: { functions: { fn2: 'confirmed' }, requestId: '0b6a5c1e-2222-4222-8333-944455556666', clientAt: late } });
+  const first = await (await call(portal, 'guest/guest-token-1/rsvp', { method: 'POST', body: { functions: { fn2: 'declined' }, requestId, clientAt: early } })).json();
+  const retry = await (await call(portal, 'guest/guest-token-1/rsvp', { method: 'POST', body: { functions: { fn2: 'declined' }, requestId, clientAt: early } })).json();
+  assert.equal(retry.duplicate, true); assert.equal(retry.seq, first.seq);
+  const { events } = await (await call(portal, 'weddings/wedding-key-r/inbox')).json();
+  assert.equal(events.filter(e => e.requestId === requestId).length, 1);
+  const view = await (await call(portal, 'guest/guest-token-1')).json();
+  assert.equal(view.functions.find(f => f.id === 'fn2').rsvp, 'confirmed', 'the later tap wins');
+  // Check-ins replayed after reconnecting are stored once too.
+  const checkin = { fnId: 'fn2', requestId: '0b6a5c1e-3333-4222-8333-944455556666' };
+  await call(portal, 'guest/guest-token-1/checkin', { method: 'POST', body: checkin });
+  await call(portal, 'guest/guest-token-1/checkin', { method: 'POST', body: checkin });
+  const after = await (await call(portal, 'weddings/wedding-key-r/inbox')).json();
+  assert.equal(after.events.filter(e => e.type === 'checkin').length, 1);
+});

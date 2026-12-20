@@ -1,0 +1,61 @@
+{
+ "attempts": 30,
+ "machine": "darwin",
+ "sizes": {
+  "40": {
+   "first seating": {
+    "p50": 0.009,
+    "p95": 0.01,
+    "max": 0.011,
+    "statuses": {
+     "feasible": 30
+    }
+   },
+   "repair": {
+    "p50": 0.102,
+    "p95": 4.125,
+    "max": 20.001,
+    "statuses": {
+     "optimal": 29,
+     "feasible": 1
+    }
+   }
+  },
+  "120": {
+   "first seating": {
+    "p50": 0.028,
+    "p95": 0.029,
+    "max": 0.034,
+    "statuses": {
+     "feasible": 30
+    }
+   },
+   "repair": {
+    "p50": 0.121,
+    "p95": 0.145,
+    "max": 0.145,
+    "statuses": {
+     "optimal": 30
+    }
+   }
+  },
+  "400": {
+   "first seating": {
+    "p50": 0.266,
+    "p95": 0.282,
+    "max": 0.282,
+    "statuses": {
+     "feasible": 30
+    }
+   },
+   "repair": {
+    "p50": 1.585,
+    "p95": 1.599,
+    "max": 1.603,
+    "statuses": {
+     "optimal": 30
+    }
+   }
+  }
+ }
+}

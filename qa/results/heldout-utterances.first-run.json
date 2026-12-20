@@ -1,0 +1,11 @@
+{
+ "total": 25,
+ "passed": 21,
+ "rate": 0.84,
+ "failed": {
+  "H010": "tableIds: got ['t2'], expected ['t2', 't3', 't4']",
+  "H018": "unexpected unresolved ['How close is near? Give a distance in metres, or say “if possible” to let me choose.']",
+  "H019": "unexpected unresolved ['I couldn’t turn “नेहा कुलकर्णी को टेबल 8 पर बिठाओ” into a seating rule. Rephrase it or add the rule by hand.']",
+  "H023": "unexpected unresolved ['I couldn’t turn “Neha Kulkarni ki family ko saath rakho” into a seating rule. Rephrase it or add the rule by hand.']"
+ }
+}

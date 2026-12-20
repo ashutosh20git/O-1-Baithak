@@ -58,9 +58,13 @@ def room(source):
                            for a in source.get('amenities', [])], tables=tables)
 
 
+RULE_LISTS = ('tableIds', 'guests', 'others')
+RULE_SCALARS = 'id type mandatory tableId role amenityId direction distanceMetres text status fromChat'
+
+
 def rule_fields(rule):
-    record = fields(rule, 'id type mandatory tableId role amenityId direction distanceMetres text status fromChat')
-    for k in ('tableIds','guests'):
+    record = fields(rule, RULE_SCALARS)
+    for k in RULE_LISTS:
         if k in rule:
             if not isinstance(rule[k], list) or any(not isinstance(v,str) for v in rule[k]):
                 raise ValueError
@@ -68,11 +72,27 @@ def rule_fields(rule):
     return record
 
 
+def merged_rule(previous, patch):
+    """Keep planner-only rule fields (reasons, notes) when a family editor saves visible ones."""
+    record = rule_fields(patch)
+    if previous and previous.get('type') == record.get('type'):
+        hidden = {k: v for k, v in previous.items() if k not in RULE_LISTS and k not in RULE_SCALARS.split()}
+        return {**hidden, **record}
+    return record
+
+
+LIVE = ('rsvp', 'attendance', 'attendanceUpdatedAt', 'present')
+
+
 def projection(plan, role, audience=None):
+    """Allowlist the plan for one role and purpose. Anything not named here is never sent."""
     if audience is None and can(role, 'guest.private_notes.read'):
         return plan
     venue = role == 'venue_viewer'
-    source = (plan.get('approvedSnapshot') or {}) if venue or audience else plan
+    coordinator = not audience and role == 'coordinator'
+    approved = plan.get('approvedSnapshot') or None
+    # Day-of staff and reports read one approved revision; the draft never changes them.
+    source = (approved or {}) if venue or audience else approved if coordinator and approved else plan
     family = not audience and role == 'family_editor'
     names = 'id name type'
     if audience != 'guest':
@@ -80,9 +100,10 @@ def projection(plan, role, audience=None):
     if not venue and not audience:
         names += ' rsvp attendance attendanceUpdatedAt present family wheelchair highchair role accessibilityNotes'
     if family:
-        names += ' needs gender warmRequired warmPreferred priority pin'
+        names += ' needs gender warmRequired warmPreferred priority pin side relation age'
     seats = {c['id']: f"{t['name']} · {c.get('label', n)}" for t in source.get('tables', [])
              for n, c in enumerate(t.get('chairs', []), 1)}
+    live = {g['id']: g for g in plan.get('guests', [])} if coordinator else {}
     guests, assignments = [], {}
     for g in source.get('guests', []):
         cid = source.get('assignments', {}).get(g['id'])
@@ -92,13 +113,20 @@ def projection(plan, role, audience=None):
         if place:
             assignments[g['id']] = cid
         guest = fields(g, names)
+        if coordinator and g['id'] in live:
+            guest.update(fields(live[g['id']], ' '.join(LIVE)))
         if family:
             for k in ('interests', 'favorites'):
                 guest[k] = [s for s in g.get(k, []) if isinstance(s, str)]
         guests.append({**guest, 'seat': place})
+    if coordinator and approved:
+        # Walk-ins and late additions after approval: visible for check-in, never seated here.
+        listed = {g['id'] for g in guests}
+        guests += [{**fields(g, names), 'seat': None} for g in plan.get('guests', []) if g['id'] not in listed]
     answer = dict(**fields(source, 'name date revision'), guests=guests, assignments=assignments)
     if not audience:
         answer.update(room(source))
+        answer['seatingSource'] = 'approved' if source is approved and approved else 'draft'
     if family:
         answer.update(groups=[g for g in source.get('groups', []) if isinstance(g, str)],
                       rules=[rule_fields(r) for r in source.get('rules', [])],
@@ -128,7 +156,7 @@ def apply_family(plan, patch):
             previous = existing.pop(gid, {})
             guest = dict(previous)
             guest.update(id=gid)
-            for k in 'name type family meal dietary role gender needs rsvp pin'.split():
+            for k in 'name type family meal dietary role gender needs rsvp pin side relation'.split():
                 v = row.get(k)
                 if k == 'pin' and v is None:
                     guest[k] = None
@@ -143,6 +171,10 @@ def apply_family(plan, patch):
                     if type(row[k]) is not bool:
                         raise ValueError
                     guest[k] = row[k]
+            if 'age' in row:
+                if row['age'] is not None and (type(row['age']) not in (int, float) or not 0 <= row['age'] <= 130):
+                    raise ValueError
+                guest['age'] = row['age']
             if 'priority' in row:
                 if type(row['priority']) not in (int, float):
                     raise ValueError
@@ -166,7 +198,8 @@ def apply_family(plan, patch):
     if 'rules' in patch:
         if not isinstance(patch['rules'], list) or len(patch['rules']) > 2000:
             raise ValueError
-        rules = [rule_fields(r) for r in patch['rules']]
+        before = {r.get('id'): r for r in plan.get('rules', []) if isinstance(r, dict)}
+        rules = [merged_rule(before.get(r.get('id')), r) for r in patch['rules']]
         if len({r['id'] for r in rules}) != len(rules):
             raise ValueError
         plan['rules'] = rules

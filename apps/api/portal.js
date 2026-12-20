@@ -9,6 +9,15 @@ export const MAX_PORTAL_BYTES = 8 * 1024 * 1024;
 const TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
 const MAX_EVENTS_PER_GUEST = 300;
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+// A planner may set an expiry when publishing. After it, guest and staff links stop working;
+// republishing without a guest's token revokes that one link immediately.
+export const expired = (record, now = Date.now()) => {
+  const at = Date.parse(record?.snapshot?.wedding?.expiresAt || '');
+  return Number.isFinite(at) && at <= now;
+};
+// The reply the guest made last, by tap time when known, then by arrival.
+export const latest = events => [...events].sort((a, b) =>
+  (a.clientAt || a.at || '').localeCompare(b.clientAt || b.at || '') || a.seq - b.seq).pop();
 const hash = s => createHash('sha256').update(String(s)).digest();
 
 const json = (status, body, headers = {}) => new Response(JSON.stringify(body), {
@@ -51,13 +60,21 @@ export async function createPortalHandler({ dir, store }) {
     const given = request.headers.get('x-portal-secret') || '';
     return given && timingSafeEqual(hash(given), Buffer.from(record.secret, 'hex'));
   }
-  async function append(record, event) {
+  async function append(record, event, data = {}) {
+    const requestId = /^[0-9a-f-]{36}$/.test(data.requestId || '') ? data.requestId : undefined;
+    if (requestId) {
+      const seen = record.events.find(e => e.token === event.token && e.requestId === requestId);
+      if (seen) return json(200, { ok: true, duplicate: true, seq: seen.seq });
+    }
+    const at = Date.parse(data.clientAt || '');
+    // A phone clock can be wrong: keep the tap time only when it is plausible.
+    const clientAt = Number.isFinite(at) && at <= Date.now() + 5 * 60e3 && at > Date.now() - 30 * 86400e3 ? new Date(at).toISOString() : undefined;
     const mine = record.events.filter(e => e.token === event.token).length;
     if (mine >= MAX_EVENTS_PER_GUEST) return fail(429, 'Too many updates from this invitation.');
     record.seq += 1;
-    record.events.push({ ...event, seq: record.seq, id: randomUUID(), at: new Date().toISOString() });
+    record.events.push({ ...event, requestId, clientAt, seq: record.seq, id: randomUUID(), at: new Date().toISOString() });
     await save(record);
-    return json(200, { ok: true });
+    return json(200, { ok: true, seq: record.seq });
   }
   async function body(request, limit = 64 * 1024) {
     const text = await request.text();
@@ -67,7 +84,7 @@ export async function createPortalHandler({ dir, store }) {
   function guestView(record, token) {
     const g = record.snapshot.guests.find(x => x.token === token);
     // Show the guest their own latest reply, even before the planner pulls it.
-    const reply = [...record.events].reverse().find(e => e.token === token && e.type === 'rsvp');
+    const reply = latest(record.events.filter(e => e.token === token && e.type === 'rsvp'));
     const checkins = record.events.filter(e => e.token === token && e.type === 'checkin').map(e => e.fnId);
     const functions = record.snapshot.functions.map(fn => {
       const mine = g.functions[fn.id];
@@ -94,6 +111,8 @@ export async function createPortalHandler({ dir, store }) {
           const snapshot = await body(request, MAX_PORTAL_BYTES);
           if (!snapshot?.wedding?.name || !Array.isArray(snapshot.functions) || !Array.isArray(snapshot.guests)) return fail(400, 'Snapshot is incomplete.');
           if (snapshot.guests.length > 5000 || snapshot.functions.length > 20) return fail(400, 'Snapshot is too large.');
+          if (snapshot.wedding.expiresAt != null && !Number.isFinite(Date.parse(snapshot.wedding.expiresAt))) return fail(400, 'Use an ISO date for the link expiry.');
+          if (new Set(snapshot.guests.map(g => g.token)).size !== snapshot.guests.length) return fail(400, 'Every guest needs a different link token.');
           const next = { key, secret: record?.secret || hash(secret).toString('hex'), snapshot, events: record?.events || [],
             seq: record?.seq || 0, publishedAt: new Date().toISOString() };
           for (const g of snapshot.guests) if (!TOKEN.test(g.token || '')) return fail(400, 'Every guest needs a link token.');
@@ -114,6 +133,7 @@ export async function createPortalHandler({ dir, store }) {
         const key = guests.get(parts[1]);
         const record = key && weddings.get(key);
         if (!record) return fail(404, 'This invitation link is not valid.');
+        if (expired(record)) return fail(410, 'This invitation link has expired.');
         const token = parts[1];
         const g = record.snapshot.guests.find(x => x.token === token);
         if (parts.length === 2 && method === 'GET') return json(200, guestView(record, token));
@@ -126,18 +146,18 @@ export async function createPortalHandler({ dir, store }) {
           if (!Object.keys(functions).length) return fail(400, 'Choose attending or not attending.');
           const extra = (Array.isArray(data.extra) ? data.extra : []).slice(0, 12)
             .map(x => ({ name: clean(x?.name, 120), type: x?.type === 'child' ? 'child' : 'adult' })).filter(x => x.name);
-          return await append(record, { type: 'rsvp', token, guestId: g.id, functions, meal: clean(data.meal, 60), extra });
+          return await append(record, { type: 'rsvp', token, guestId: g.id, functions, meal: clean(data.meal, 60), extra }, data);
         }
         if (parts[2] === 'checkin') {
           const data = await body(request);
           if (!g.functions[data.fnId]) return fail(400, 'Choose a function you are invited to.');
-          return await append(record, { type: 'checkin', token, guestId: g.id, fnId: data.fnId });
+          return await append(record, { type: 'checkin', token, guestId: g.id, fnId: data.fnId }, data);
         }
         if (parts[2] === 'request') {
           const data = await body(request);
           const text = clean(data.text, 400);
           if (text.length < 3) return fail(400, 'Write your request.');
-          return await append(record, { type: 'request', token, guestId: g.id, text });
+          return await append(record, { type: 'request', token, guestId: g.id, text }, data);
         }
         if (parts[2] === 'photo') {
           const data = await body(request, MAX_PHOTO_BYTES * 1.4);
@@ -147,6 +167,8 @@ export async function createPortalHandler({ dir, store }) {
           if (bytes.length > MAX_PHOTO_BYTES) return fail(413, 'Photo is too large.');
           const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
           const file = randomUUID() + '.' + ext;
+          if (data.requestId && record.events.some(e => e.token === token && e.requestId === data.requestId))
+            return json(200, { ok: true, duplicate: true });
           if (record.events.filter(e => e.token === token).length >= MAX_EVENTS_PER_GUEST)
             return fail(429, 'Too many updates from this invitation.');
           if (store) await store.putPhoto(file, bytes);
@@ -154,7 +176,7 @@ export async function createPortalHandler({ dir, store }) {
             await mkdir(join(dir, 'photos', record.key), { recursive: true });
             await writeFile(join(dir, 'photos', record.key, file), bytes);
           }
-          return await append(record, { type: 'photo', token, guestId: g.id, file, caption: clean(data.caption, 200), fnId: clean(data.fnId, 64) });
+          return await append(record, { type: 'photo', token, guestId: g.id, file, caption: clean(data.caption, 200), fnId: clean(data.fnId, 64) }, data);
         }
         return fail(404, 'Not found.');
       }
@@ -168,6 +190,7 @@ export async function createPortalHandler({ dir, store }) {
       if (parts[0] === 'staff' && TOKEN.test(parts[1] || '') && method === 'GET') {
         const record = weddings.get(staff.get(parts[1]));
         if (!record) return fail(404, 'This staff link is not valid.');
+        if (expired(record)) return fail(410, 'This staff link has expired.');
         return json(200, { wedding: record.snapshot.wedding, ...record.snapshot.staff, token: undefined, publishedAt: record.publishedAt });
       }
       return fail(404, 'Not found.');

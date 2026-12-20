@@ -140,7 +140,10 @@ export default function GuestPortal() {
     return () => { removeEventListener('online', on); removeEventListener('offline', off); };
   }, [load]);
 
-  async function act(path, body, ok) {
+  async function act(path, payload, ok) {
+    // One ID per tap: a retry or an offline replay is recognised and stored once.
+    // The tap time orders replies that arrive late, so an old queued answer never wins.
+    const body = { ...payload, requestId: crypto.randomUUID(), clientAt: new Date().toISOString() };
     setBusy(true);
     try { await send(token, path, body); setNote(ok); await load(token); }
     catch (e) {

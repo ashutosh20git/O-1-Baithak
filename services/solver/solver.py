@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from ortools.sat.python import cp_model
 from baithak.limits import MAX_GUESTS, MAX_CHAIRS, MAX_TABLES
 from seating_rules import SeatingRules, suitable as fits_chair
+from baithak import analytics, care
 from optimization import improve
 from time import monotonic
 
@@ -82,7 +83,8 @@ def initial_solution(guests, tables, constraints, pins, suitable, deadline, bloc
     groups = defaultdict(list)
     for guest in guests:
         group = ('person', guest['id']) if guest['id'] in linked or guest.get('pin') else (
-            'needs', bool(guest.get('warmRequired')), bool(guest.get('wheelchair')))
+            'needs', bool(guest.get('warmRequired')), bool(guest.get('wheelchair')),
+            bool(guest.get('highchairRequired')), guest.get('type') == 'infant')
         groups[group].append(guest)
     members_by_id = {group[0]['id']: group for group in groups.values()}
     representatives = [group[0] for group in groups.values()]
@@ -182,7 +184,8 @@ def _solve(plan, constraints, deadline, full):
     shortages = [
         ('warm', sum(bool(g.get('warmRequired')) for g in guests), sum(c.get('warm') is True for _, c in chairs)),
         ('wheelchair-suitable', sum(bool(g.get('wheelchair')) for g in guests), sum(c.get('wheelchair') is True for _, c in chairs)),
-        ('both warm and wheelchair-suitable', sum(bool(g.get('warmRequired') and g.get('wheelchair')) for g in guests), sum(c.get('warm') is True and c.get('wheelchair') is True for _, c in chairs))
+        ('both warm and wheelchair-suitable', sum(bool(g.get('warmRequired') and g.get('wheelchair')) for g in guests), sum(c.get('warm') is True and c.get('wheelchair') is True for _, c in chairs)),
+        ('highchair', sum(bool(g.get('highchairRequired')) for g in guests), sum(c.get('highchair') is True for _, c in chairs))
     ]
     for label, needed, available in shortages:
         if needed > available:
@@ -359,6 +362,10 @@ def _changes(plan, rules, assignments):
                 reason = 'Freed a place at ' + rules.tables[before].get('name', before) + ' for ' + ', '.join(incoming[before])
             elif was in occupants and occupants[was] != gid:
                 reason = 'Previous chair assigned to ' + current[occupants[was]].get('name', occupants[was])
+            elif before != after and g.get('guardianResolved') and assignments.get(g['guardianResolved']) and \
+                    rules.table[assignments[g['guardianResolved']]] == after:
+                guardian = g['guardianResolved']
+                reason = 'Stays with ' + current.get(guardian, {}).get('name', guardian) + ', who moved'
             else:
                 reason = 'Reassigned during repair'
         elif meal != old_meal or dietary != old_dietary:
@@ -378,13 +385,32 @@ def solve(plan, seconds=20, full=False, *, profile_cache=None):
     try:
         if len(plan.get('rules', [])) > 2000 or any(len(t.get('chairs', [])) > 30 for t in plan.get('tables', [])):
             raise ValueError('Use up to 2,000 rules and 30 chairs per table.')
+        written = plan
+        plan, care_notes = care.prepare(plan)
         constraints = SeatingRules(plan)
         if any(cid not in constraints.table and cid not in plan.get('approvedChairTables', {})
                for gid, cid in plan.get('approved', {}).items() if gid in constraints.guests):
             raise ValueError('Provide the approved table for every removed chair before repairing.')
         result = _solve(plan, constraints, deadline, full)
+        result['care'] = care_notes
+        if result.get('status') == 'infeasible' and written.get('explain', True):
+            # Name the smallest set of requirements in conflict and the single changes verified to fix it.
+            explanation = analytics.explain(written, seconds=max(3, min(15, deadline - monotonic())))
+            if explanation.get('message'):
+                result['explanation'] = explanation
+                result['messages'] = [*result.get('messages', []), explanation['message']]
+            spares = (written.get('venue') or {}).get('spareHeaters')
+            if isinstance(spares, int) and spares > 0 and any(g.get('warmRequired') for g in written.get('guests', [])):
+                proposal = analytics.heaters(written, spares, seconds=max(2, min(10, deadline - monotonic())))
+                if proposal['proposed']:
+                    result['heaterProposal'] = proposal
+                    where = '; '.join(f"{h['name']} at {h['xMetres']} m, {h['yMetres']} m" for h in proposal['proposed'])
+                    checked = 'checked: a seating then exists' if proposal.get('verified') == 'feasible' else 'not enough on its own'
+                    result['messages'] = [*result.get('messages', []),
+                                          f"{len(proposal['proposed'])} spare heater(s) would warm the chairs needed ({checked}): {where}."]
         if result.get('assignments'):
             result['optimization'] = improve(plan, constraints, result['assignments'], deadline, profile_cache)
+            care.seat_beside_guardians(plan, constraints, result['assignments'], care_notes)
             if not constraints.valid(result['assignments']):
                 return {'status':'unknown', 'messages':['The candidate could not be validated.']}
             result['changes'] = _changes(plan, constraints, result['assignments'])

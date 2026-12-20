@@ -382,14 +382,20 @@ Resources:
             Method: POST
   ImportFunction:
     Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Extract guests from uploads, directly or as durable background jobs.
+        must: Invoke only itself, and only for import jobs recorded in the jobs table.
     Properties:
       PackageType: Image
       ImageUri: !Ref SolverImage
-      Timeout: 30
+      # API requests still end at the HTTP API's 30 seconds; background imports may run longer.
+      Timeout: 120
       MemorySize: 1024
       Environment:
         Variables:
           S3_BUCKET: !Ref DocumentBucket
+          IMPORT_JOBS: !Ref InterpretationJobs
       Policies:
         - Statement:
             - Effect: Allow
@@ -398,12 +404,25 @@ Resources:
             - Effect: Allow
               Action: s3:PutObject
               Resource: !Sub '${DocumentBucket.Arn}/graphs/*'
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt InterpretationJobs.Arn
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${AWS::StackName}-ImportFunction-*'
       Events:
         Import:
           Type: HttpApi
           Properties:
             ApiId: !Ref IngestionApi
             Path: /api/import
+            Method: POST
+            PayloadFormatVersion: '2.0'
+        ImportJobs:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IngestionApi
+            Path: /api/import-jobs
             Method: POST
             PayloadFormatVersion: '2.0'
   SeatingWorker:
@@ -519,6 +538,7 @@ Resources:
     Properties:
       Type: STANDARD
       Definition:
+        Comment: Solve a stored plan. Transient Lambda faults retry with backoff; anything else is parked for review.
         StartAt: Solve
         States:
           Solve:
@@ -528,10 +548,63 @@ Resources:
               FunctionName: !GetAtt SeatingWorker.Arn
               'Payload.$': '$'
             OutputPath: '$.Payload'
+            TimeoutSeconds: 150
+            Retry:
+              # Only faults of the platform are retried. A bad plan (ValueError) fails at once.
+              - ErrorEquals: [Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException,
+                              Lambda.TooManyRequestsException, Lambda.ClientExecutionTimeoutException, States.Timeout]
+                IntervalSeconds: 2
+                MaxAttempts: 3
+                BackoffRate: 2
+                JitterStrategy: FULL
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.failure'
+                Next: ParkFailure
             End: true
+          ParkFailure:
+            # The message holds the S3 reference and the error, never guest data.
+            Type: Task
+            Resource: arn:aws:states:::sqs:sendMessage
+            Parameters:
+              QueueUrl: !Ref SeatingDeadLetters
+              MessageBody:
+                'planKey.$': '$.planKey'
+                'error.$': '$.failure.Error'
+                'execution.$': '$$.Execution.Id'
+            ResultPath: null
+            Next: Failed
+          Failed:
+            Type: Fail
+            Error: SeatingFailed
+            Cause: The plan could not be solved. The failure is parked in the seating dead-letter queue.
       Policies:
         - LambdaInvokePolicy:
             FunctionName: !Ref SeatingWorker
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt SeatingDeadLetters.QueueName
+  SeatingDeadLetters:
+    Type: AWS::SQS::Queue
+    Metadata:
+      why: Failed seating workflows are kept for 14 days for review and replay instead of disappearing.
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+  SeatingDeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A seating workflow was parked in the dead-letter queue
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt SeatingDeadLetters.QueueName
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
   ApiErrors:
     Type: AWS::CloudWatch::Alarm
     Properties:

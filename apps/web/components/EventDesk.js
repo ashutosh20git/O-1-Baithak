@@ -205,6 +205,10 @@ export default function EventDesk(props) {
         <p>Lowest fit · {score(social?.lowestFit)}<br/>
           Isolated guests · {social?.isolatedGuestIds?.length??'Unknown'}<br/>
           Social score · {score(social?.socialScore)}</p>
+        <p title="How close people who should be kept apart are sitting, from 0 (calm) to 100 (side by side).">
+          Drama meter · {social?.drama?.status==='complete'?social.drama.score+' ('+social.drama.level+')':'No apart rules yet'}<br/>
+          Satisfaction · {social?.satisfaction?.status==='complete'?social.satisfaction.score+'% for '+social.satisfaction.withEvidence+' guests with wishes':'No guest wishes yet'}<br/>
+          Accessibility · {social?.accessibility?.status==='complete'?Math.round(social.accessibility.fulfilment*100)+'% of chair needs met':'No chair needs recorded'}</p>
         {audit?.status==='complete'?<p>{audit.legalPairsChecked} legal exchanges checked<br/>
           {audit.mutualCount} mutual gains · {audit.oneSidedCount} one-sided gains</p>:
           <p>{audit?.message||'Chair exchanges have yet to be checked for this draft.'}</p>}

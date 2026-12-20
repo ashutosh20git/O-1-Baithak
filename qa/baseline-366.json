@@ -1,0 +1,2198 @@
+[
+ {
+  "id": "D01",
+  "module": "Document ingestion",
+  "name": "PDF ingestion",
+  "baseline": "L"
+ },
+ {
+  "id": "D02",
+  "module": "Document ingestion",
+  "name": "DOC and DOCX",
+  "baseline": "L"
+ },
+ {
+  "id": "D03",
+  "module": "Document ingestion",
+  "name": "Excel sheets",
+  "baseline": "L"
+ },
+ {
+  "id": "D04",
+  "module": "Document ingestion",
+  "name": "CSV",
+  "baseline": "P"
+ },
+ {
+  "id": "D05",
+  "module": "Document ingestion",
+  "name": "Multipart upload",
+  "baseline": "P"
+ },
+ {
+  "id": "D06",
+  "module": "Document ingestion",
+  "name": "S3 storage",
+  "baseline": "P"
+ },
+ {
+  "id": "D07",
+  "module": "Document ingestion",
+  "name": "Document parsing",
+  "baseline": "L"
+ },
+ {
+  "id": "D08",
+  "module": "Document ingestion",
+  "name": "Text extraction",
+  "baseline": "L"
+ },
+ {
+  "id": "D09",
+  "module": "Document ingestion",
+  "name": "Structured table extraction",
+  "baseline": "L"
+ },
+ {
+  "id": "D10",
+  "module": "Document ingestion",
+  "name": "OCR",
+  "baseline": "M"
+ },
+ {
+  "id": "D11",
+  "module": "Document ingestion",
+  "name": "Multi-page processing",
+  "baseline": "P"
+ },
+ {
+  "id": "D12",
+  "module": "Document ingestion",
+  "name": "Headers and footers",
+  "baseline": "L"
+ },
+ {
+  "id": "D13",
+  "module": "Document ingestion",
+  "name": "Duplicate detection",
+  "baseline": "M"
+ },
+ {
+  "id": "D14",
+  "module": "Document ingestion",
+  "name": "External guest ID",
+  "baseline": "M"
+ },
+ {
+  "id": "D15",
+  "module": "Document ingestion",
+  "name": "External family ID",
+  "baseline": "M"
+ },
+ {
+  "id": "D16",
+  "module": "Document ingestion",
+  "name": "Guest metadata",
+  "baseline": "L"
+ },
+ {
+  "id": "D17",
+  "module": "Document ingestion",
+  "name": "File validation",
+  "baseline": "P"
+ },
+ {
+  "id": "D18",
+  "module": "Document ingestion",
+  "name": "Parse errors",
+  "baseline": "P"
+ },
+ {
+  "id": "D19",
+  "module": "Document ingestion",
+  "name": "Durable background import",
+  "baseline": "M"
+ },
+ {
+  "id": "D20",
+  "module": "Document ingestion",
+  "name": "Processing status",
+  "baseline": "L"
+ },
+ {
+  "id": "D21",
+  "module": "Document ingestion",
+  "name": "Resumable retry",
+  "baseline": "L"
+ },
+ {
+  "id": "D22",
+  "module": "Document ingestion",
+  "name": "Idempotent import",
+  "baseline": "L"
+ },
+ {
+  "id": "N01",
+  "module": "Language processing",
+  "name": "Intent extraction",
+  "baseline": "L"
+ },
+ {
+  "id": "N02",
+  "module": "Language processing",
+  "name": "Named entities",
+  "baseline": "L"
+ },
+ {
+  "id": "N03",
+  "module": "Language processing",
+  "name": "Guest identification",
+  "baseline": "L"
+ },
+ {
+  "id": "N04",
+  "module": "Language processing",
+  "name": "Family identification",
+  "baseline": "L"
+ },
+ {
+  "id": "N05",
+  "module": "Language processing",
+  "name": "Normalized exact matching",
+  "baseline": "P"
+ },
+ {
+  "id": "N06",
+  "module": "Language processing",
+  "name": "Fuzzy candidate search",
+  "baseline": "M"
+ },
+ {
+  "id": "N07",
+  "module": "Language processing",
+  "name": "Partial names",
+  "baseline": "L"
+ },
+ {
+  "id": "N08",
+  "module": "Language processing",
+  "name": "Ambiguity",
+  "baseline": "L"
+ },
+ {
+  "id": "N09",
+  "module": "Language processing",
+  "name": "Aliases and nicknames",
+  "baseline": "M"
+ },
+ {
+  "id": "N10",
+  "module": "Language processing",
+  "name": "Contextual references",
+  "baseline": "L"
+ },
+ {
+  "id": "N11",
+  "module": "Language processing",
+  "name": "Pronouns",
+  "baseline": "L"
+ },
+ {
+  "id": "N12",
+  "module": "Language processing",
+  "name": "Negation",
+  "baseline": "L"
+ },
+ {
+  "id": "N13",
+  "module": "Language processing",
+  "name": "Multiple instructions",
+  "baseline": "L"
+ },
+ {
+  "id": "N14",
+  "module": "Language processing",
+  "name": "Constraint classification",
+  "baseline": "L"
+ },
+ {
+  "id": "N15",
+  "module": "Language processing",
+  "name": "Required and preferred",
+  "baseline": "L"
+ },
+ {
+  "id": "N16",
+  "module": "Language processing",
+  "name": "Numerical extraction",
+  "baseline": "P"
+ },
+ {
+  "id": "N17",
+  "module": "Language processing",
+  "name": "Table references",
+  "baseline": "P"
+ },
+ {
+  "id": "N18",
+  "module": "Language processing",
+  "name": "Zone identification",
+  "baseline": "L"
+ },
+ {
+  "id": "N19",
+  "module": "Language processing",
+  "name": "Relationship extraction",
+  "baseline": "L"
+ },
+ {
+  "id": "N20",
+  "module": "Language processing",
+  "name": "Modify requirements",
+  "baseline": "L"
+ },
+ {
+  "id": "N21",
+  "module": "Language processing",
+  "name": "Remove requirements",
+  "baseline": "L"
+ },
+ {
+  "id": "N22",
+  "module": "Language processing",
+  "name": "Contradiction detection",
+  "baseline": "P"
+ },
+ {
+  "id": "N23",
+  "module": "Language processing",
+  "name": "Conversation retention",
+  "baseline": "P"
+ },
+ {
+  "id": "N24",
+  "module": "Language processing",
+  "name": "Structured changes",
+  "baseline": "P"
+ },
+ {
+  "id": "N25",
+  "module": "Language processing",
+  "name": "Schema validation",
+  "baseline": "P"
+ },
+ {
+  "id": "N26",
+  "module": "Language processing",
+  "name": "Unsupported requests",
+  "baseline": "P"
+ },
+ {
+  "id": "N27",
+  "module": "Language processing",
+  "name": "Hallucination prevention",
+  "baseline": "L"
+ },
+ {
+  "id": "N28",
+  "module": "Language processing",
+  "name": "Clarification",
+  "baseline": "P"
+ },
+ {
+  "id": "N29",
+  "module": "Language processing",
+  "name": "Human confirmation",
+  "baseline": "P"
+ },
+ {
+  "id": "N30",
+  "module": "Language processing",
+  "name": "Multilingual requirements",
+  "baseline": "L"
+ },
+ {
+  "id": "N31",
+  "module": "Language processing",
+  "name": "Hinglish",
+  "baseline": "L"
+ },
+ {
+  "id": "V01",
+  "module": "Voice and localization",
+  "name": "Browser recognition",
+  "baseline": "P"
+ },
+ {
+  "id": "V02",
+  "module": "Voice and localization",
+  "name": "Microphone permissions",
+  "baseline": "P"
+ },
+ {
+  "id": "V03",
+  "module": "Voice and localization",
+  "name": "Locale selection",
+  "baseline": "P"
+ },
+ {
+  "id": "V04",
+  "module": "Voice and localization",
+  "name": "Interim transcripts",
+  "baseline": "P"
+ },
+ {
+  "id": "V05",
+  "module": "Voice and localization",
+  "name": "Final transcripts",
+  "baseline": "P"
+ },
+ {
+  "id": "V06",
+  "module": "Voice and localization",
+  "name": "Transcript editing",
+  "baseline": "P"
+ },
+ {
+  "id": "V07",
+  "module": "Voice and localization",
+  "name": "Prevent duplicate transcripts",
+  "baseline": "P"
+ },
+ {
+  "id": "V08",
+  "module": "Voice and localization",
+  "name": "Continuous speech",
+  "baseline": "L"
+ },
+ {
+  "id": "V09",
+  "module": "Voice and localization",
+  "name": "Start and stop",
+  "baseline": "P"
+ },
+ {
+  "id": "V10",
+  "module": "Voice and localization",
+  "name": "Browser compatibility",
+  "baseline": "L"
+ },
+ {
+  "id": "V11",
+  "module": "Voice and localization",
+  "name": "Typed fallback",
+  "baseline": "P"
+ },
+ {
+  "id": "V12",
+  "module": "Voice and localization",
+  "name": "Translation coverage",
+  "baseline": "L"
+ },
+ {
+  "id": "V13",
+  "module": "Voice and localization",
+  "name": "Internationalization",
+  "baseline": "P"
+ },
+ {
+  "id": "V14",
+  "module": "Voice and localization",
+  "name": "Persistence",
+  "baseline": "P"
+ },
+ {
+  "id": "V15",
+  "module": "Voice and localization",
+  "name": "Unicode identities",
+  "baseline": "L"
+ },
+ {
+  "id": "V16",
+  "module": "Voice and localization",
+  "name": "Speech processing disclosure",
+  "baseline": "P"
+ },
+ {
+  "id": "K01",
+  "module": "Knowledge and retrieval",
+  "name": "Graph construction",
+  "baseline": "P"
+ },
+ {
+  "id": "K02",
+  "module": "Knowledge and retrieval",
+  "name": "Guest nodes",
+  "baseline": "P"
+ },
+ {
+  "id": "K03",
+  "module": "Knowledge and retrieval",
+  "name": "Family nodes",
+  "baseline": "P"
+ },
+ {
+  "id": "K04",
+  "module": "Knowledge and retrieval",
+  "name": "Relationship edges",
+  "baseline": "L"
+ },
+ {
+  "id": "K05",
+  "module": "Knowledge and retrieval",
+  "name": "Document chunking",
+  "baseline": "X"
+ },
+ {
+  "id": "K06",
+  "module": "Knowledge and retrieval",
+  "name": "Embedding generation",
+  "baseline": "M"
+ },
+ {
+  "id": "K07",
+  "module": "Knowledge and retrieval",
+  "name": "Vector storage",
+  "baseline": "M"
+ },
+ {
+  "id": "K08",
+  "module": "Knowledge and retrieval",
+  "name": "Semantic retrieval",
+  "baseline": "M"
+ },
+ {
+  "id": "K09",
+  "module": "Knowledge and retrieval",
+  "name": "Keyword retrieval",
+  "baseline": "P"
+ },
+ {
+  "id": "K10",
+  "module": "Knowledge and retrieval",
+  "name": "Hybrid retrieval",
+  "baseline": "M"
+ },
+ {
+  "id": "K11",
+  "module": "Knowledge and retrieval",
+  "name": "Current context",
+  "baseline": "L"
+ },
+ {
+  "id": "K12",
+  "module": "Knowledge and retrieval",
+  "name": "Entity linking",
+  "baseline": "P"
+ },
+ {
+  "id": "K13",
+  "module": "Knowledge and retrieval",
+  "name": "Guest lookup",
+  "baseline": "P"
+ },
+ {
+  "id": "K14",
+  "module": "Knowledge and retrieval",
+  "name": "Mention editor",
+  "baseline": "L"
+ },
+ {
+  "id": "K15",
+  "module": "Knowledge and retrieval",
+  "name": "Source tracking",
+  "baseline": "P"
+ },
+ {
+  "id": "K16",
+  "module": "Knowledge and retrieval",
+  "name": "Citation text",
+  "baseline": "L"
+ },
+ {
+  "id": "K17",
+  "module": "Knowledge and retrieval",
+  "name": "Graph UI",
+  "baseline": "P"
+ },
+ {
+  "id": "K18",
+  "module": "Knowledge and retrieval",
+  "name": "Graph traversal",
+  "baseline": "P"
+ },
+ {
+  "id": "K19",
+  "module": "Knowledge and retrieval",
+  "name": "Measured accuracy",
+  "baseline": "U"
+ },
+ {
+  "id": "K20",
+  "module": "Knowledge and retrieval",
+  "name": "Context budget",
+  "baseline": "P"
+ },
+ {
+  "id": "K21",
+  "module": "Knowledge and retrieval",
+  "name": "Missing references",
+  "baseline": "L"
+ },
+ {
+  "id": "K22",
+  "module": "Knowledge and retrieval",
+  "name": "Fallback",
+  "baseline": "L"
+ },
+ {
+  "id": "G01",
+  "module": "Guest management",
+  "name": "Create edit delete",
+  "baseline": "P"
+ },
+ {
+  "id": "G02",
+  "module": "Guest management",
+  "name": "Bulk import",
+  "baseline": "P"
+ },
+ {
+  "id": "G03",
+  "module": "Guest management",
+  "name": "Search",
+  "baseline": "P"
+ },
+ {
+  "id": "G04",
+  "module": "Guest management",
+  "name": "Filters",
+  "baseline": "P"
+ },
+ {
+  "id": "G05",
+  "module": "Guest management",
+  "name": "Families",
+  "baseline": "P"
+ },
+ {
+  "id": "G06",
+  "module": "Guest management",
+  "name": "Categories",
+  "baseline": "P"
+ },
+ {
+  "id": "G07",
+  "module": "Guest management",
+  "name": "Relationships",
+  "baseline": "L"
+ },
+ {
+  "id": "G08",
+  "module": "Guest management",
+  "name": "RSVP",
+  "baseline": "P"
+ },
+ {
+  "id": "G09",
+  "module": "Guest management",
+  "name": "Attendance",
+  "baseline": "P"
+ },
+ {
+  "id": "G10",
+  "module": "Guest management",
+  "name": "VIP",
+  "baseline": "L"
+ },
+ {
+  "id": "G11",
+  "module": "Guest management",
+  "name": "Age rules",
+  "baseline": "L"
+ },
+ {
+  "id": "G12",
+  "module": "Guest management",
+  "name": "Diet",
+  "baseline": "P"
+ },
+ {
+  "id": "G13",
+  "module": "Guest management",
+  "name": "Accessibility",
+  "baseline": "L"
+ },
+ {
+  "id": "G14",
+  "module": "Guest management",
+  "name": "Wheelchairs",
+  "baseline": "P"
+ },
+ {
+  "id": "G15",
+  "module": "Guest management",
+  "name": "Warmth",
+  "baseline": "P"
+ },
+ {
+  "id": "G16",
+  "module": "Guest management",
+  "name": "Highchairs",
+  "baseline": "L"
+ },
+ {
+  "id": "G17",
+  "module": "Guest management",
+  "name": "Interests",
+  "baseline": "P"
+ },
+ {
+  "id": "G18",
+  "module": "Guest management",
+  "name": "Notes",
+  "baseline": "P"
+ },
+ {
+  "id": "G19",
+  "module": "Guest management",
+  "name": "Unassigned guests",
+  "baseline": "P"
+ },
+ {
+  "id": "T01",
+  "module": "Venue",
+  "name": "Interactive canvas",
+  "baseline": "P"
+ },
+ {
+  "id": "T02",
+  "module": "Venue",
+  "name": "Dimensions",
+  "baseline": "P"
+ },
+ {
+  "id": "T03",
+  "module": "Venue",
+  "name": "Custom layouts",
+  "baseline": "P"
+ },
+ {
+  "id": "T04",
+  "module": "Venue",
+  "name": "Table CRUD",
+  "baseline": "P"
+ },
+ {
+  "id": "T05",
+  "module": "Venue",
+  "name": "Resize and rotate",
+  "baseline": "P"
+ },
+ {
+  "id": "T06",
+  "module": "Venue",
+  "name": "Capacity",
+  "baseline": "P"
+ },
+ {
+  "id": "T07",
+  "module": "Venue",
+  "name": "Round tables",
+  "baseline": "P"
+ },
+ {
+  "id": "T08",
+  "module": "Venue",
+  "name": "Rectangular tables",
+  "baseline": "P"
+ },
+ {
+  "id": "T09",
+  "module": "Venue",
+  "name": "Individual chairs",
+  "baseline": "P"
+ },
+ {
+  "id": "T10",
+  "module": "Venue",
+  "name": "Drag and drop",
+  "baseline": "P"
+ },
+ {
+  "id": "T11",
+  "module": "Venue",
+  "name": "Collision prevention",
+  "baseline": "L"
+ },
+ {
+  "id": "T12",
+  "module": "Venue",
+  "name": "Coordinates",
+  "baseline": "P"
+ },
+ {
+  "id": "T13",
+  "module": "Venue",
+  "name": "Distances",
+  "baseline": "P"
+ },
+ {
+  "id": "T14",
+  "module": "Venue",
+  "name": "Proximity",
+  "baseline": "P"
+ },
+ {
+  "id": "T15",
+  "module": "Venue",
+  "name": "Dynamic zones",
+  "baseline": "L"
+ },
+ {
+  "id": "T16",
+  "module": "Venue",
+  "name": "Entrance",
+  "baseline": "P"
+ },
+ {
+  "id": "T17",
+  "module": "Venue",
+  "name": "Stage",
+  "baseline": "P"
+ },
+ {
+  "id": "T18",
+  "module": "Venue",
+  "name": "Dance floor",
+  "baseline": "P"
+ },
+ {
+  "id": "T19",
+  "module": "Venue",
+  "name": "DJ and speakers",
+  "baseline": "P"
+ },
+ {
+  "id": "T20",
+  "module": "Venue",
+  "name": "Buffet",
+  "baseline": "P"
+ },
+ {
+  "id": "T21",
+  "module": "Venue",
+  "name": "Restrooms",
+  "baseline": "P"
+ },
+ {
+  "id": "T22",
+  "module": "Venue",
+  "name": "Heaters",
+  "baseline": "L"
+ },
+ {
+  "id": "T23",
+  "module": "Venue",
+  "name": "Warm coverage",
+  "baseline": "L"
+ },
+ {
+  "id": "T24",
+  "module": "Venue",
+  "name": "Cold coverage",
+  "baseline": "L"
+ },
+ {
+  "id": "T25",
+  "module": "Venue",
+  "name": "Draught exposure",
+  "baseline": "L"
+ },
+ {
+  "id": "T26",
+  "module": "Venue",
+  "name": "Accessible routes",
+  "baseline": "L"
+ },
+ {
+  "id": "T27",
+  "module": "Venue",
+  "name": "Zoom and pan",
+  "baseline": "P"
+ },
+ {
+  "id": "T28",
+  "module": "Venue",
+  "name": "Responsive layout",
+  "baseline": "L"
+ },
+ {
+  "id": "C01",
+  "module": "Constraints",
+  "name": "Together",
+  "baseline": "P"
+ },
+ {
+  "id": "C02",
+  "module": "Constraints",
+  "name": "Apart",
+  "baseline": "P"
+ },
+ {
+  "id": "C03",
+  "module": "Constraints",
+  "name": "Fixed table",
+  "baseline": "P"
+ },
+ {
+  "id": "C04",
+  "module": "Constraints",
+  "name": "Fixed chair",
+  "baseline": "P"
+ },
+ {
+  "id": "C05",
+  "module": "Constraints",
+  "name": "Pins",
+  "baseline": "P"
+ },
+ {
+  "id": "C06",
+  "module": "Constraints",
+  "name": "Whole-table lock",
+  "baseline": "M"
+ },
+ {
+  "id": "C07",
+  "module": "Constraints",
+  "name": "Family cohesion",
+  "baseline": "P"
+ },
+ {
+  "id": "C08",
+  "module": "Constraints",
+  "name": "Group distribution",
+  "baseline": "P"
+ },
+ {
+  "id": "C09",
+  "module": "Constraints",
+  "name": "Capacity",
+  "baseline": "P"
+ },
+ {
+  "id": "C10",
+  "module": "Constraints",
+  "name": "Accessibility",
+  "baseline": "L"
+ },
+ {
+  "id": "C11",
+  "module": "Constraints",
+  "name": "Mandatory warmth",
+  "baseline": "P"
+ },
+ {
+  "id": "C12",
+  "module": "Constraints",
+  "name": "Proximity",
+  "baseline": "P"
+ },
+ {
+  "id": "C13",
+  "module": "Constraints",
+  "name": "Age predicates",
+  "baseline": "L"
+ },
+ {
+  "id": "C14",
+  "module": "Constraints",
+  "name": "VIP objective",
+  "baseline": "L"
+ },
+ {
+  "id": "C15",
+  "module": "Constraints",
+  "name": "Parent-child links and adjacency",
+  "baseline": "L"
+ },
+ {
+  "id": "C16",
+  "module": "Constraints",
+  "name": "Rule validation",
+  "baseline": "P"
+ },
+ {
+  "id": "C17",
+  "module": "Constraints",
+  "name": "Conflict detection",
+  "baseline": "P"
+ },
+ {
+  "id": "C18",
+  "module": "Constraints",
+  "name": "Priority ordering",
+  "baseline": "P"
+ },
+ {
+  "id": "C19",
+  "module": "Constraints",
+  "name": "Feasibility",
+  "baseline": "P"
+ },
+ {
+  "id": "C20",
+  "module": "Constraints",
+  "name": "Infeasibility explanations",
+  "baseline": "L"
+ },
+ {
+  "id": "C21",
+  "module": "Constraints",
+  "name": "Alternatives",
+  "baseline": "L"
+ },
+ {
+  "id": "S01",
+  "module": "Seating solver",
+  "name": "Constraint programming",
+  "baseline": "P"
+ },
+ {
+  "id": "S02",
+  "module": "Seating solver",
+  "name": "OR-Tools",
+  "baseline": "P"
+ },
+ {
+  "id": "S03",
+  "module": "Seating solver",
+  "name": "CP-SAT",
+  "baseline": "P"
+ },
+ {
+  "id": "S04",
+  "module": "Seating solver",
+  "name": "Disjoint sets",
+  "baseline": "P"
+ },
+ {
+  "id": "S05",
+  "module": "Seating solver",
+  "name": "Separate graph partitioner",
+  "baseline": "X"
+ },
+ {
+  "id": "S06",
+  "module": "Seating solver",
+  "name": "Greedy hints",
+  "baseline": "P"
+ },
+ {
+  "id": "S07",
+  "module": "Seating solver",
+  "name": "Most constrained first",
+  "baseline": "P"
+ },
+ {
+  "id": "S08",
+  "module": "Seating solver",
+  "name": "Handwritten backtracking",
+  "baseline": "X"
+ },
+ {
+  "id": "S09",
+  "module": "Seating solver",
+  "name": "Local search",
+  "baseline": "P"
+ },
+ {
+  "id": "S10",
+  "module": "Seating solver",
+  "name": "Hill climbing",
+  "baseline": "P"
+ },
+ {
+  "id": "S11",
+  "module": "Seating solver",
+  "name": "Guest swaps",
+  "baseline": "P"
+ },
+ {
+  "id": "S12",
+  "module": "Seating solver",
+  "name": "Incremental repair",
+  "baseline": "P"
+ },
+ {
+  "id": "S13",
+  "module": "Seating solver",
+  "name": "Seeded restarts",
+  "baseline": "P"
+ },
+ {
+  "id": "S14",
+  "module": "Seating solver",
+  "name": "Objective functions",
+  "baseline": "P"
+ },
+ {
+  "id": "S15",
+  "module": "Seating solver",
+  "name": "Penalty functions",
+  "baseline": "P"
+ },
+ {
+  "id": "S16",
+  "module": "Seating solver",
+  "name": "Weighted score",
+  "baseline": "P"
+ },
+ {
+  "id": "S17",
+  "module": "Seating solver",
+  "name": "Minimum movement",
+  "baseline": "P"
+ },
+ {
+  "id": "S18",
+  "module": "Seating solver",
+  "name": "Chair optimization",
+  "baseline": "P"
+ },
+ {
+  "id": "S19",
+  "module": "Seating solver",
+  "name": "Pin preservation",
+  "baseline": "P"
+ },
+ {
+  "id": "S20",
+  "module": "Seating solver",
+  "name": "Timeouts",
+  "baseline": "P"
+ },
+ {
+  "id": "S21",
+  "module": "Seating solver",
+  "name": "Proof scope",
+  "baseline": "L"
+ },
+ {
+  "id": "S22",
+  "module": "Seating solver",
+  "name": "Complexity accounting",
+  "baseline": "P"
+ },
+ {
+  "id": "S23",
+  "module": "Seating solver",
+  "name": "400-guest performance",
+  "baseline": "U"
+ },
+ {
+  "id": "O01",
+  "module": "Social compatibility",
+  "name": "Interest extraction",
+  "baseline": "P"
+ },
+ {
+  "id": "O02",
+  "module": "Social compatibility",
+  "name": "Profiles",
+  "baseline": "P"
+ },
+ {
+  "id": "O03",
+  "module": "Social compatibility",
+  "name": "Qloo or equivalent",
+  "baseline": "P"
+ },
+ {
+  "id": "O04",
+  "module": "Social compatibility",
+  "name": "Tag vectors",
+  "baseline": "P"
+ },
+ {
+  "id": "O05",
+  "module": "Social compatibility",
+  "name": "Cosine similarity",
+  "baseline": "P"
+ },
+ {
+  "id": "O06",
+  "module": "Social compatibility",
+  "name": "IDF weighting",
+  "baseline": "P"
+ },
+ {
+  "id": "O07",
+  "module": "Social compatibility",
+  "name": "Pairwise scores",
+  "baseline": "P"
+ },
+ {
+  "id": "O08",
+  "module": "Social compatibility",
+  "name": "Individual satisfaction",
+  "baseline": "L"
+ },
+ {
+  "id": "O09",
+  "module": "Social compatibility",
+  "name": "Table cohesion",
+  "baseline": "P"
+ },
+ {
+  "id": "O10",
+  "module": "Social compatibility",
+  "name": "Isolation detection",
+  "baseline": "P"
+ },
+ {
+  "id": "O11",
+  "module": "Social compatibility",
+  "name": "Lowest guest fit",
+  "baseline": "P"
+ },
+ {
+  "id": "O12",
+  "module": "Social compatibility",
+  "name": "Closest match",
+  "baseline": "P"
+ },
+ {
+  "id": "O13",
+  "module": "Social compatibility",
+  "name": "Shared interests",
+  "baseline": "P"
+ },
+ {
+  "id": "O14",
+  "module": "Social compatibility",
+  "name": "Visualization",
+  "baseline": "P"
+ },
+ {
+  "id": "O15",
+  "module": "Social compatibility",
+  "name": "Conversation starters",
+  "baseline": "P"
+ },
+ {
+  "id": "O16",
+  "module": "Social compatibility",
+  "name": "Grounded reasons",
+  "baseline": "P"
+ },
+ {
+  "id": "O17",
+  "module": "Social compatibility",
+  "name": "Feasible random baseline",
+  "baseline": "P"
+ },
+ {
+  "id": "O18",
+  "module": "Social compatibility",
+  "name": "Missing interests",
+  "baseline": "P"
+ },
+ {
+  "id": "B01",
+  "module": "Neighbour stability",
+  "name": "Individual utility",
+  "baseline": "P"
+ },
+ {
+  "id": "B02",
+  "module": "Neighbour stability",
+  "name": "Adjacent compatibility",
+  "baseline": "P"
+ },
+ {
+  "id": "B03",
+  "module": "Neighbour stability",
+  "name": "Directed preferences",
+  "baseline": "P"
+ },
+ {
+  "id": "B04",
+  "module": "Neighbour stability",
+  "name": "Circular neighbours",
+  "baseline": "P"
+ },
+ {
+  "id": "B05",
+  "module": "Neighbour stability",
+  "name": "Row neighbours",
+  "baseline": "P"
+ },
+ {
+  "id": "B06",
+  "module": "Neighbour stability",
+  "name": "Envy detection",
+  "baseline": "P"
+ },
+ {
+  "id": "B07",
+  "module": "Neighbour stability",
+  "name": "Blocking pairs",
+  "baseline": "P"
+ },
+ {
+  "id": "B08",
+  "module": "Neighbour stability",
+  "name": "Mutual gains",
+  "baseline": "P"
+ },
+ {
+  "id": "B09",
+  "module": "Neighbour stability",
+  "name": "Swap effects",
+  "baseline": "P"
+ },
+ {
+  "id": "B10",
+  "module": "Neighbour stability",
+  "name": "Stability verification",
+  "baseline": "L"
+ },
+ {
+  "id": "A01",
+  "module": "Agent and tools",
+  "name": "Read chart",
+  "baseline": "P"
+ },
+ {
+  "id": "A02",
+  "module": "Agent and tools",
+  "name": "Read roster",
+  "baseline": "P"
+ },
+ {
+  "id": "A03",
+  "module": "Agent and tools",
+  "name": "Guest CRUD",
+  "baseline": "P"
+ },
+ {
+  "id": "A04",
+  "module": "Agent and tools",
+  "name": "Import guests",
+  "baseline": "P"
+ },
+ {
+  "id": "A05",
+  "module": "Agent and tools",
+  "name": "Groups",
+  "baseline": "P"
+ },
+ {
+  "id": "A06",
+  "module": "Agent and tools",
+  "name": "Tables",
+  "baseline": "P"
+ },
+ {
+  "id": "A07",
+  "module": "Agent and tools",
+  "name": "Dimensions",
+  "baseline": "P"
+ },
+ {
+  "id": "A08",
+  "module": "Agent and tools",
+  "name": "Amenity controls",
+  "baseline": "L"
+ },
+ {
+  "id": "A09",
+  "module": "Agent and tools",
+  "name": "Edit rules",
+  "baseline": "P"
+ },
+ {
+  "id": "A10",
+  "module": "Agent and tools",
+  "name": "List rules",
+  "baseline": "P"
+ },
+ {
+  "id": "A11",
+  "module": "Agent and tools",
+  "name": "Seat and unseat",
+  "baseline": "P"
+ },
+ {
+  "id": "A12",
+  "module": "Agent and tools",
+  "name": "Swap",
+  "baseline": "P"
+ },
+ {
+  "id": "A13",
+  "module": "Agent and tools",
+  "name": "Pin and unpin",
+  "baseline": "P"
+ },
+ {
+  "id": "A14",
+  "module": "Agent and tools",
+  "name": "Auto seating",
+  "baseline": "P"
+ },
+ {
+  "id": "A15",
+  "module": "Agent and tools",
+  "name": "Repair",
+  "baseline": "P"
+ },
+ {
+  "id": "A16",
+  "module": "Agent and tools",
+  "name": "Alternatives",
+  "baseline": "L"
+ },
+ {
+  "id": "A17",
+  "module": "Agent and tools",
+  "name": "Explain seat",
+  "baseline": "P"
+ },
+ {
+  "id": "A18",
+  "module": "Agent and tools",
+  "name": "Clarification",
+  "baseline": "P"
+ },
+ {
+  "id": "A19",
+  "module": "Agent and tools",
+  "name": "Approval",
+  "baseline": "P"
+ },
+ {
+  "id": "A20",
+  "module": "Agent and tools",
+  "name": "Activity",
+  "baseline": "P"
+ },
+ {
+  "id": "A21",
+  "module": "Agent and tools",
+  "name": "Undo redo",
+  "baseline": "P"
+ },
+ {
+  "id": "A22",
+  "module": "Agent and tools",
+  "name": "Checkpoints",
+  "baseline": "P"
+ },
+ {
+  "id": "A23",
+  "module": "Agent and tools",
+  "name": "Sample",
+  "baseline": "P"
+ },
+ {
+  "id": "A24",
+  "module": "Agent and tools",
+  "name": "Reset",
+  "baseline": "P"
+ },
+ {
+  "id": "A25",
+  "module": "Agent and tools",
+  "name": "Violations",
+  "baseline": "P"
+ },
+ {
+  "id": "A26",
+  "module": "Agent and tools",
+  "name": "Waiting guests",
+  "baseline": "P"
+ },
+ {
+  "id": "A27",
+  "module": "Agent and tools",
+  "name": "Documents",
+  "baseline": "P"
+ },
+ {
+  "id": "A28",
+  "module": "Agent and tools",
+  "name": "Finalize",
+  "baseline": "P"
+ },
+ {
+  "id": "A29",
+  "module": "Agent and tools",
+  "name": "Taste profiles",
+  "baseline": "P"
+ },
+ {
+  "id": "A30",
+  "module": "Agent and tools",
+  "name": "Explain table numerically",
+  "baseline": "L"
+ },
+ {
+  "id": "A31",
+  "module": "Agent and tools",
+  "name": "Topic cards",
+  "baseline": "P"
+ },
+ {
+  "id": "A32",
+  "module": "Agent and tools",
+  "name": "Dynamic registration",
+  "baseline": "P"
+ },
+ {
+  "id": "A33",
+  "module": "Agent and tools",
+  "name": "Deep argument validation",
+  "baseline": "L"
+ },
+ {
+  "id": "A34",
+  "module": "Agent and tools",
+  "name": "Execution limits",
+  "baseline": "P"
+ },
+ {
+  "id": "A35",
+  "module": "Agent and tools",
+  "name": "Fallback",
+  "baseline": "L"
+ },
+ {
+  "id": "A36",
+  "module": "Agent and tools",
+  "name": "Live activity",
+  "baseline": "L"
+ },
+ {
+  "id": "A37",
+  "module": "Agent and tools",
+  "name": "Animated pointer",
+  "baseline": "M"
+ },
+ {
+  "id": "A38",
+  "module": "Agent and tools",
+  "name": "Highlighting",
+  "baseline": "P"
+ },
+ {
+  "id": "A39",
+  "module": "Agent and tools",
+  "name": "Shared planner state",
+  "baseline": "P"
+ },
+ {
+  "id": "R01",
+  "module": "Dynamic repair",
+  "name": "Late confirmation",
+  "baseline": "P"
+ },
+ {
+  "id": "R02",
+  "module": "Dynamic repair",
+  "name": "Cancellation",
+  "baseline": "P"
+ },
+ {
+  "id": "R03",
+  "module": "Dynamic repair",
+  "name": "Walk-in",
+  "baseline": "P"
+ },
+ {
+  "id": "R04",
+  "module": "Dynamic repair",
+  "name": "Replacements",
+  "baseline": "P"
+ },
+ {
+  "id": "R05",
+  "module": "Dynamic repair",
+  "name": "Minimum moves",
+  "baseline": "P"
+ },
+ {
+  "id": "R06",
+  "module": "Dynamic repair",
+  "name": "Cascading changes",
+  "baseline": "P"
+ },
+ {
+  "id": "R07",
+  "module": "Dynamic repair",
+  "name": "Before and after",
+  "baseline": "P"
+ },
+ {
+  "id": "R08",
+  "module": "Dynamic repair",
+  "name": "Venue scenarios",
+  "baseline": "P"
+ },
+ {
+  "id": "R09",
+  "module": "Dynamic repair",
+  "name": "Impact analysis",
+  "baseline": "P"
+ },
+ {
+  "id": "R10",
+  "module": "Dynamic repair",
+  "name": "Approval",
+  "baseline": "P"
+ },
+ {
+  "id": "R11",
+  "module": "Dynamic repair",
+  "name": "Rejection",
+  "baseline": "P"
+ },
+ {
+  "id": "R12",
+  "module": "Dynamic repair",
+  "name": "Manual overrides",
+  "baseline": "P"
+ },
+ {
+  "id": "R13",
+  "module": "Dynamic repair",
+  "name": "Heater failure",
+  "baseline": "P"
+ },
+ {
+  "id": "R14",
+  "module": "Dynamic repair",
+  "name": "Resource optimization",
+  "baseline": "L"
+ },
+ {
+  "id": "R15",
+  "module": "Dynamic repair",
+  "name": "Spare heater allocation",
+  "baseline": "L"
+ },
+ {
+  "id": "R16",
+  "module": "Dynamic repair",
+  "name": "Backup table",
+  "baseline": "P"
+ },
+ {
+  "id": "R17",
+  "module": "Dynamic repair",
+  "name": "Revalidation",
+  "baseline": "P"
+ },
+ {
+  "id": "L01",
+  "module": "Live operations",
+  "name": "Event creation",
+  "baseline": "P"
+ },
+ {
+  "id": "L02",
+  "module": "Live operations",
+  "name": "Multiple functions",
+  "baseline": "P"
+ },
+ {
+  "id": "L03",
+  "module": "Live operations",
+  "name": "Dashboard",
+  "baseline": "P"
+ },
+ {
+  "id": "L04",
+  "module": "Live operations",
+  "name": "Live attendance",
+  "baseline": "P"
+ },
+ {
+  "id": "L05",
+  "module": "Live operations",
+  "name": "Check-in",
+  "baseline": "P"
+ },
+ {
+  "id": "L06",
+  "module": "Live operations",
+  "name": "Consistent cancellations",
+  "baseline": "L"
+ },
+ {
+  "id": "L07",
+  "module": "Live operations",
+  "name": "Availability",
+  "baseline": "P"
+ },
+ {
+  "id": "L08",
+  "module": "Live operations",
+  "name": "Synchronization",
+  "baseline": "L"
+ },
+ {
+  "id": "L09",
+  "module": "Live operations",
+  "name": "WebSockets",
+  "baseline": "P"
+ },
+ {
+  "id": "L10",
+  "module": "Live operations",
+  "name": "Concurrent edits",
+  "baseline": "P"
+ },
+ {
+  "id": "L11",
+  "module": "Live operations",
+  "name": "History",
+  "baseline": "P"
+ },
+ {
+  "id": "L12",
+  "module": "Live operations",
+  "name": "Stale proposals",
+  "baseline": "P"
+ },
+ {
+  "id": "L13",
+  "module": "Live operations",
+  "name": "Audit activity",
+  "baseline": "P"
+ },
+ {
+  "id": "L14",
+  "module": "Live operations",
+  "name": "Autosave",
+  "baseline": "P"
+ },
+ {
+  "id": "L15",
+  "module": "Live operations",
+  "name": "Persistence",
+  "baseline": "P"
+ },
+ {
+  "id": "L16",
+  "module": "Live operations",
+  "name": "Refresh recovery",
+  "baseline": "P"
+ },
+ {
+  "id": "Q01",
+  "module": "Analytics",
+  "name": "Roster count",
+  "baseline": "P"
+ },
+ {
+  "id": "Q02",
+  "module": "Analytics",
+  "name": "RSVP totals",
+  "baseline": "P"
+ },
+ {
+  "id": "Q03",
+  "module": "Analytics",
+  "name": "Attendance totals",
+  "baseline": "P"
+ },
+ {
+  "id": "Q04",
+  "module": "Analytics",
+  "name": "Seating progress",
+  "baseline": "P"
+ },
+ {
+  "id": "Q05",
+  "module": "Analytics",
+  "name": "Occupancy",
+  "baseline": "P"
+ },
+ {
+  "id": "Q06",
+  "module": "Analytics",
+  "name": "Violations",
+  "baseline": "P"
+ },
+ {
+  "id": "Q07",
+  "module": "Analytics",
+  "name": "Drama meter",
+  "baseline": "M"
+ },
+ {
+  "id": "Q08",
+  "module": "Analytics",
+  "name": "Satisfaction score",
+  "baseline": "L"
+ },
+ {
+  "id": "Q09",
+  "module": "Analytics",
+  "name": "Compatibility",
+  "baseline": "P"
+ },
+ {
+  "id": "Q10",
+  "module": "Analytics",
+  "name": "Isolation",
+  "baseline": "P"
+ },
+ {
+  "id": "Q11",
+  "module": "Analytics",
+  "name": "Accessibility fulfilment",
+  "baseline": "L"
+ },
+ {
+  "id": "Q12",
+  "module": "Analytics",
+  "name": "Heating availability",
+  "baseline": "L"
+ },
+ {
+  "id": "Q13",
+  "module": "Analytics",
+  "name": "Move count",
+  "baseline": "P"
+ },
+ {
+  "id": "Q14",
+  "module": "Analytics",
+  "name": "Solver time",
+  "baseline": "P"
+ },
+ {
+  "id": "Q15",
+  "module": "Analytics",
+  "name": "Solver outcome",
+  "baseline": "P"
+ },
+ {
+  "id": "E01",
+  "module": "Exports",
+  "name": "Direct PDF",
+  "baseline": "L"
+ },
+ {
+  "id": "E02",
+  "module": "Exports",
+  "name": "CSV",
+  "baseline": "P"
+ },
+ {
+  "id": "E03",
+  "module": "Exports",
+  "name": "Native XLSX",
+  "baseline": "M"
+ },
+ {
+  "id": "E04",
+  "module": "Exports",
+  "name": "Markdown",
+  "baseline": "P"
+ },
+ {
+  "id": "E05",
+  "module": "Exports",
+  "name": "Printable chart",
+  "baseline": "P"
+ },
+ {
+  "id": "E06",
+  "module": "Exports",
+  "name": "Alphabetical directory",
+  "baseline": "P"
+ },
+ {
+  "id": "E07",
+  "module": "Exports",
+  "name": "Table roster",
+  "baseline": "P"
+ },
+ {
+  "id": "E08",
+  "module": "Exports",
+  "name": "Place cards",
+  "baseline": "P"
+ },
+ {
+  "id": "E09",
+  "module": "Exports",
+  "name": "Escort cards",
+  "baseline": "P"
+ },
+ {
+  "id": "E10",
+  "module": "Exports",
+  "name": "Topic cards",
+  "baseline": "P"
+ },
+ {
+  "id": "E11",
+  "module": "Exports",
+  "name": "Catering",
+  "baseline": "P"
+ },
+ {
+  "id": "E12",
+  "module": "Exports",
+  "name": "Diet reports",
+  "baseline": "P"
+ },
+ {
+  "id": "E13",
+  "module": "Exports",
+  "name": "Print preview",
+  "baseline": "P"
+ },
+ {
+  "id": "E14",
+  "module": "Exports",
+  "name": "Customization",
+  "baseline": "P"
+ },
+ {
+  "id": "E15",
+  "module": "Exports",
+  "name": "Draft and final status",
+  "baseline": "P"
+ },
+ {
+  "id": "E16",
+  "module": "Exports",
+  "name": "Cross-channel consistency",
+  "baseline": "L"
+ },
+ {
+  "id": "H01",
+  "module": "Access control",
+  "name": "Authentication",
+  "baseline": "P"
+ },
+ {
+  "id": "H02",
+  "module": "Access control",
+  "name": "RBAC",
+  "baseline": "P"
+ },
+ {
+  "id": "H03",
+  "module": "Access control",
+  "name": "Role definitions",
+  "baseline": "P"
+ },
+ {
+  "id": "H04",
+  "module": "Access control",
+  "name": "Permission matrix",
+  "baseline": "P"
+ },
+ {
+  "id": "H05",
+  "module": "Access control",
+  "name": "Backend authorization",
+  "baseline": "P"
+ },
+ {
+  "id": "H06",
+  "module": "Access control",
+  "name": "Frontend authorization",
+  "baseline": "P"
+ },
+ {
+  "id": "H07",
+  "module": "Access control",
+  "name": "Agent enforcement",
+  "baseline": "P"
+ },
+ {
+  "id": "H08",
+  "module": "Access control",
+  "name": "Ownership",
+  "baseline": "P"
+ },
+ {
+  "id": "H09",
+  "module": "Access control",
+  "name": "Event isolation",
+  "baseline": "P"
+ },
+ {
+  "id": "H10",
+  "module": "Access control",
+  "name": "Sharing",
+  "baseline": "P"
+ },
+ {
+  "id": "H11",
+  "module": "Access control",
+  "name": "Sessions",
+  "baseline": "P"
+ },
+ {
+  "id": "H12",
+  "module": "Access control",
+  "name": "Nested privacy",
+  "baseline": "L"
+ },
+ {
+  "id": "H13",
+  "module": "Access control",
+  "name": "Portal authorization",
+  "baseline": "L"
+ },
+ {
+  "id": "I01",
+  "module": "Infrastructure",
+  "name": "Database",
+  "baseline": "P"
+ },
+ {
+  "id": "I02",
+  "module": "Infrastructure",
+  "name": "S3",
+  "baseline": "P"
+ },
+ {
+  "id": "I03",
+  "module": "Infrastructure",
+  "name": "Lambda",
+  "baseline": "P"
+ },
+ {
+  "id": "I04",
+  "module": "Infrastructure",
+  "name": "Amplify",
+  "baseline": "P"
+ },
+ {
+  "id": "I05",
+  "module": "Infrastructure",
+  "name": "Step Functions",
+  "baseline": "L"
+ },
+ {
+  "id": "I06",
+  "module": "Infrastructure",
+  "name": "API Gateway",
+  "baseline": "P"
+ },
+ {
+  "id": "I07",
+  "module": "Infrastructure",
+  "name": "Bedrock",
+  "baseline": "P"
+ },
+ {
+  "id": "I08",
+  "module": "Infrastructure",
+  "name": "DynamoDB",
+  "baseline": "P"
+ },
+ {
+  "id": "I09",
+  "module": "Infrastructure",
+  "name": "Durable queues and recovery",
+  "baseline": "L"
+ },
+ {
+  "id": "I10",
+  "module": "Infrastructure",
+  "name": "Redis",
+  "baseline": "X"
+ },
+ {
+  "id": "I11",
+  "module": "Infrastructure",
+  "name": "Rate limits",
+  "baseline": "P"
+ },
+ {
+  "id": "I12",
+  "module": "Infrastructure",
+  "name": "Logging",
+  "baseline": "P"
+ },
+ {
+  "id": "I13",
+  "module": "Infrastructure",
+  "name": "Monitoring",
+  "baseline": "L"
+ },
+ {
+  "id": "I14",
+  "module": "Infrastructure",
+  "name": "Error handling",
+  "baseline": "P"
+ },
+ {
+  "id": "I15",
+  "module": "Infrastructure",
+  "name": "Environment validation",
+  "baseline": "L"
+ },
+ {
+  "id": "I16",
+  "module": "Infrastructure",
+  "name": "API input validation",
+  "baseline": "P"
+ },
+ {
+  "id": "I17",
+  "module": "Infrastructure",
+  "name": "Scoped packages",
+  "baseline": "P"
+ },
+ {
+  "id": "I18",
+  "module": "Infrastructure",
+  "name": "Abstraction",
+  "baseline": "P"
+ },
+ {
+  "id": "I19",
+  "module": "Infrastructure",
+  "name": "Workspace structure",
+  "baseline": "P"
+ },
+ {
+  "id": "I20",
+  "module": "Infrastructure",
+  "name": "Docker",
+  "baseline": "P"
+ },
+ {
+  "id": "I21",
+  "module": "Infrastructure",
+  "name": "Deployment configuration",
+  "baseline": "P"
+ },
+ {
+  "id": "F01",
+  "module": "End-to-end stages",
+  "name": "Landing to planner",
+  "baseline": "P"
+ },
+ {
+  "id": "F02",
+  "module": "End-to-end stages",
+  "name": "Upload",
+  "baseline": "P"
+ },
+ {
+  "id": "F03",
+  "module": "End-to-end stages",
+  "name": "Storage",
+  "baseline": "P"
+ },
+ {
+  "id": "F04",
+  "module": "End-to-end stages",
+  "name": "Parsing",
+  "baseline": "L"
+ },
+ {
+  "id": "F05",
+  "module": "End-to-end stages",
+  "name": "Guest extraction",
+  "baseline": "L"
+ },
+ {
+  "id": "F06",
+  "module": "End-to-end stages",
+  "name": "Current graph",
+  "baseline": "L"
+ },
+ {
+  "id": "F07",
+  "module": "End-to-end stages",
+  "name": "Text or voice",
+  "baseline": "P"
+ },
+ {
+  "id": "F08",
+  "module": "End-to-end stages",
+  "name": "NLP",
+  "baseline": "L"
+ },
+ {
+  "id": "F09",
+  "module": "End-to-end stages",
+  "name": "Entity resolution",
+  "baseline": "L"
+ },
+ {
+  "id": "F10",
+  "module": "End-to-end stages",
+  "name": "Rule extraction",
+  "baseline": "L"
+ },
+ {
+  "id": "F11",
+  "module": "End-to-end stages",
+  "name": "Constraint validation",
+  "baseline": "P"
+ },
+ {
+  "id": "F12",
+  "module": "End-to-end stages",
+  "name": "Venue setup",
+  "baseline": "P"
+ },
+ {
+  "id": "F13",
+  "module": "End-to-end stages",
+  "name": "Generation",
+  "baseline": "P"
+ },
+ {
+  "id": "F14",
+  "module": "End-to-end stages",
+  "name": "Optimization",
+  "baseline": "P"
+ },
+ {
+  "id": "F15",
+  "module": "End-to-end stages",
+  "name": "Visualization",
+  "baseline": "P"
+ },
+ {
+  "id": "F16",
+  "module": "End-to-end stages",
+  "name": "Repair",
+  "baseline": "P"
+ },
+ {
+  "id": "F17",
+  "module": "End-to-end stages",
+  "name": "Approval",
+  "baseline": "P"
+ },
+ {
+  "id": "F18",
+  "module": "End-to-end stages",
+  "name": "Finalization",
+  "baseline": "P"
+ },
+ {
+  "id": "F19",
+  "module": "End-to-end stages",
+  "name": "Publication",
+  "baseline": "L"
+ }
+]

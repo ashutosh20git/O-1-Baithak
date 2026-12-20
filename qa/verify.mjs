@@ -1,0 +1,117 @@
+// Runs every test suite, matches results to the 366-ID ledger and writes qa/VERIFICATION.md.
+// A row's status comes only from test outcomes: PASS when all its named tests pass, FAIL when
+// any fails, BLOCKED when the ledger says what outside permission is missing, otherwise UNTESTED.
+// Usage: node qa/verify.mjs [--no-run]   (--no-run reuses qa/results/*.xml)
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const out = join(root, 'qa', 'results');
+mkdirSync(out, { recursive: true });
+
+const suites = {
+  web: { cwd: 'apps/web', cmd: 'node', args: ['--test', '--test-reporter=junit', 'test/'] },
+  api: { cwd: 'apps/api', cmd: 'node', args: ['--test', '--test-reporter=junit'] },
+  py: { cwd: '.', cmd: '.venv/bin/python', args: ['-m', 'pytest', 'services/solver/tests', 'infrastructure/drafts', 'qa/tests', '-q', '-p', 'no:cacheprovider', '--junitxml=qa/results/py.xml'] },
+};
+
+function run(name, { cwd, cmd, args }) {
+  if (name === 'web') args = ['--test', '--test-reporter=junit', ...listTests(join(root, cwd, 'test'))];
+  if (name === 'py' && !existsSync(join(root, 'qa', 'tests'))) args = args.filter(a => a !== 'qa/tests');
+  let text = '';
+  try { text = execFileSync(cmd, args, { cwd: join(root, cwd), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 }); }
+  catch (error) { text = error.stdout || ''; }
+  if (name !== 'py') writeFileSync(join(out, name + '.xml'), text);
+}
+function listTests(dir) {
+  return execFileSync('ls', [dir], { encoding: 'utf8' }).split('\n').filter(f => /\.test\.m?js$/.test(f)).map(f => 'test/' + f);
+}
+
+const decode = s => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+function parse(name) {
+  const file = join(out, name + '.xml');
+  if (!existsSync(file)) return [];
+  const xml = readFileSync(file, 'utf8');
+  const cases = [];
+  const pattern = /<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g;
+  for (const m of xml.matchAll(pattern)) {
+    const attr = k => decode((new RegExp('(?:^|\\s)' + k + '="([^"]*)"').exec(m[1]) || [])[1] || '');
+    const body = m[3] || '';
+    const outcome = /<(failure|error)\b/.test(body) ? 'fail' : /<skipped\b/.test(body) ? 'skip' : 'pass';
+    cases.push({ suite: name, name: attr('name'), classname: attr('classname'), outcome });
+  }
+  return cases;
+}
+
+if (!process.argv.includes('--no-run')) for (const [name, suite] of Object.entries(suites)) run(name, suite);
+const cases = Object.keys(suites).flatMap(parse);
+const baseline = JSON.parse(readFileSync(join(root, 'qa', 'baseline-366.json'), 'utf8'));
+const ledger = JSON.parse(readFileSync(join(root, 'qa', 'ledger.json'), 'utf8'));
+const unknown = Object.keys(ledger).filter(id => id !== '_notes' && !baseline.some(r => r.id === id));  // _notes holds report text, not an ID
+if (unknown.length) throw new Error('Ledger IDs not in the baseline: ' + unknown.join(', '));
+
+// A test reference is "suite:substring", matched against the test name (and class for pytest).
+function find(ref) {
+  const [suite, ...rest] = ref.split(':');
+  const needle = rest.join(':');
+  return cases.filter(c => c.suite === suite && (c.name.includes(needle) || (c.classname + '::' + c.name).includes(needle)));
+}
+
+const rows = baseline.map(base => {
+  const entry = ledger[base.id] || {};
+  const refs = entry.tests || [];
+  const matched = refs.map(ref => ({ ref, cases: find(ref) }));
+  const missing = matched.filter(m => !m.cases.length).map(m => m.ref);
+  const all = matched.flatMap(m => m.cases);
+  let status = 'UNTESTED';
+  if (base.baseline === 'X') status = 'N/A';
+  else if (entry.blocked) status = 'BLOCKED';
+  if (refs.length) {
+    if (missing.length || all.some(c => c.outcome === 'fail')) status = 'FAIL';
+    else if (all.some(c => c.outcome === 'pass')) status = 'PASS';
+    else status = entry.blocked ? 'BLOCKED' : 'UNTESTED';
+  }
+  return { ...base, ...entry, current: entry.current || base.baseline, status, missing,
+    passed: all.filter(c => c.outcome === 'pass').length, failed: all.filter(c => c.outcome === 'fail').length, skipped: all.filter(c => c.outcome === 'skip').length };
+});
+
+const count = (list, key) => list.reduce((acc, r) => ({ ...acc, [r[key]]: (acc[r[key]] || 0) + 1 }), {});
+const applicable = rows.filter(r => r.baseline !== 'X');
+const tested = applicable.filter(r => r.status === 'PASS' || r.status === 'FAIL');
+const functional = count(applicable, 'current');
+const statuses = count(rows, 'status');
+const live = rows.filter(r => r.live);
+const pct = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : 'n/a';
+const esc = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+
+const lines = [
+  '# Baithak verification ledger', '',
+  `Generated by \`node qa/verify.mjs\` from ${cases.length} test results (${cases.filter(c => c.outcome === 'pass').length} passed, ${cases.filter(c => c.outcome === 'fail').length} failed, ${cases.filter(c => c.outcome === 'skip').length} skipped).`,
+  'Status comes only from the named tests. Fixtures under `qa/fixtures/` are synthetic unless a row says otherwise.', '',
+  '## Three separate measures', '',
+  `**Functional coverage** (implementation state, ${applicable.length} applicable IDs; ${rows.length - applicable.length} not applicable kept apart): ` +
+    ['P', 'L', 'M', 'U'].map(k => `${k} ${functional[k] || 0}`).join(', ') + `. Present: ${pct(functional.P || 0, applicable.length)}.`, '',
+  `**Runtime pass rate** (tested IDs only): ${tested.filter(r => r.status === 'PASS').length} PASS of ${tested.length} tested = ${pct(tested.filter(r => r.status === 'PASS').length, tested.length)}. ` +
+    `Across all ${applicable.length} applicable IDs: ${pct(tested.filter(r => r.status === 'PASS').length, applicable.length)}.`, '',
+  `**Live integration coverage**: ${live.filter(r => r.status === 'PASS').length} of ${live.length} rows that need a live service ran against it. ` +
+    'Live checks need credentials or permission and are listed under Blocked.', '',
+  'Statuses: ' + ['PASS', 'FAIL', 'BLOCKED', 'UNTESTED', 'N/A'].map(k => `${k} ${statuses[k] || 0}`).join(', ') + '.', '',
+  '## Blocked parts and items outside the ID list', '',
+  ...rows.filter(r => r.blocked).map(r => `- ${r.id} ${esc(r.name)} (${r.status}): ${esc(r.blocked)}`),
+  ...(ledger._notes?.outsideIds || []).map(n => '- ' + n), '',
+  '## Open findings', '',
+  ...(ledger._notes?.openFindings || []).map(n => '- ' + n), '',
+  `Every one of the ${rows.length} baseline IDs appears exactly once below.`, '',
+  '## Ledger', '',
+  '| ID | Name | Baseline | Now | Status | Work done | Source | Tests (pass/fail/skip) | Expected | Observed |',
+  '|---|---|---|---|---|---|---|---|---|---|',
+  ...rows.map(r => `| ${r.id} | ${esc(r.name)} | ${r.baseline} | ${r.current} | ${r.status} | ${esc(r.work)} | ${esc(r.source)} | ` +
+    (r.tests?.length ? `${r.passed}/${r.failed}/${r.skipped}${r.missing.length ? ' missing: ' + esc(r.missing.join(', ')) : ''}` : '') +
+    ` | ${esc(r.expected)} | ${esc([r.observed, r.blocked && 'Live or blocked part: ' + r.blocked].filter(Boolean).join(' '))} |`),
+];
+writeFileSync(join(root, 'qa', 'VERIFICATION.md'), lines.join('\n') + '\n');
+writeFileSync(join(out, 'summary.json'), JSON.stringify({ statuses, functional, tested: tested.length, cases: cases.length }, null, 2));
+console.log(JSON.stringify({ statuses, functional, tested: tested.length, cases: cases.length,
+  failing: rows.filter(r => r.status === 'FAIL').map(r => r.id + (r.missing.length ? ' (missing ' + r.missing.join(', ') + ')' : '')) }, null, 1));

@@ -1,7 +1,8 @@
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from service import dispatch
+import threading
+from service import dispatch, jobs, run_import
 
 class Handler(BaseHTTPRequestHandler):
     def response(self, status, data):
@@ -39,4 +40,6 @@ if __name__ == '__main__':
     os.environ.setdefault('AWS_SECRET_ACCESS_KEY', 'test')
     port = int(os.environ.get('SOLVER_PORT', '5000'))
     print(f'Baithak solver API at http://localhost:{port}', flush=True)
+    # Finish imports a previous run left queued or half-done.
+    threading.Thread(target=lambda: jobs().recover(os.urandom(8).hex(), run_import), daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()

@@ -62,6 +62,9 @@ export default function PrintStudio({plan,annotate,lang}) {
       <button disabled={!pages.length} onClick={()=>{annotate?.(d=>{d.signals={...(d.signals||{}),printedAt:new Date().toISOString()};});setTimeout(()=>window.print(),50);}}>Print / Save PDF</button>
       <button onClick={()=>exportChart(plan,'csv',draft)}>Staff CSV</button>
       <button onClick={()=>exportChart(plan,'markdown',draft)}>Table Markdown</button>
+      <button onClick={()=>exportChart(plan,'xlsx',draft)}>Excel workbook</button>
+      <button title="Standard PDF fonts cover Western text only. Use Print / Save PDF for Hindi or Gujarati names."
+        onClick={()=>{const r=exportChart(plan,'pdf',draft);if(r.replacedCharacters)alert(r.replacedCharacters+' characters outside Western text show as “?”. Use Print / Save PDF to keep Hindi and Gujarati.');}}>Direct PDF</button>
     </div>
     <div className="studio-layout">
       <aside className="studio-side print-side">

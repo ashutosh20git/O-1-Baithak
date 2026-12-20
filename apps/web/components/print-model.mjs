@@ -1,6 +1,7 @@
 import { tableCard } from './operations.mjs';
 import { difference } from './revisions.mjs';
 import { icebreaker } from './extras.mjs';
+import { pdf, xlsx } from './files.mjs';
 
 export const papers = {Letter:[215.9,279.4],A4:[210,297],A3:[297,420],A2:[420,594],A1:[594,841]};
 export const sections = {floor:'Floor plan',directory:'Guest directory',tables:'Table rosters',tableCards:'Table cards',
@@ -56,18 +57,23 @@ export function encodeChart(doc,format) {
       ...guests.map(g=>[status,revision,g.name,g.rsvp,g.type,g.meal,g.dietary,g.table,g.chair,g.highchair])]
       .map(line=>line.map(cell).join(',')).join('\r\n');
   }
-  if(!['md','markdown'].includes(format)) throw new Error('Choose CSV or Markdown.');
+  if(format==='xlsx') return xlsx(doc);
+  if(format==='pdf') return pdf(doc);
+  if(!['md','markdown'].includes(format)) throw new Error('Choose CSV, Markdown, XLSX or PDF.');
   const safe=v=>String(v).replace(/[\r\n]/g,' ').replace(/[\\#*_<>[\]`|]/g,'\\$&');
   return ['# '+safe(doc.title)+' · '+status+' · Revision '+revision,...tables.map(t=>'## '+safe(t.name)+'\n\n'+
     t.members.map(g=>'- '+safe(g.chair)+' · '+safe(g.name)).join('\n'))].join('\n\n');
 }
 
+const kinds = {csv:['text/csv;charset=utf-8','csv'],md:['text/markdown;charset=utf-8','md'],markdown:['text/markdown;charset=utf-8','md'],
+  xlsx:['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx'],pdf:['application/pdf','pdf']};
 export function exportChart(plan,format='csv',draft) {
-  const doc=chartDocument(plan,draft), csv=format==='csv';
+  const doc=chartDocument(plan,draft), body=encodeChart(doc,format), [type,ext]=kinds[format];
   const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([encodeChart(doc,format)],{type:(csv?'text/csv':'text/markdown')+';charset=utf-8'}));
-  link.download='baithak-'+doc.status.toLowerCase()+'-r'+doc.revision+(csv?'.csv':'.md');
+  link.href=URL.createObjectURL(new Blob([body],{type}));
+  link.download='baithak-'+doc.status.toLowerCase()+'-r'+doc.revision+'.'+ext;
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  return {format:ext,bytes:body.length,...(format==='pdf'?{pages:body.pages,replacedCharacters:body.replaced}:{})};
 }
 
 export function paginate(doc,enabled,width,height,groups=[]) {

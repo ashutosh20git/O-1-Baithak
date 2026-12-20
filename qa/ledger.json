@@ -1,0 +1,1331 @@
+{
+ "H12": {
+  "current": "P",
+  "finding": "Family-editor projection and save dropped the second side of separate rules; coordinators read the live draft.",
+  "work": "Allowlist projection per role and audience; rule lists (guests, others, tableIds) kept; coordinator and reports read the approved revision.",
+  "source": "infrastructure/drafts/permissions.py",
+  "tests": [
+   "py:test_no_private_value_reaches_restricted_roles",
+   "py:test_every_allowed_report_audience_is_private",
+   "py:test_coordinator_reads_the_approved_chart",
+   "py:test_restricted_access_and_immutable_approval",
+   "web:portal snapshot hides private data"
+  ],
+  "expected": "No SECRET marker in any restricted view at any depth, for all 5 roles and every allowed audience.",
+  "observed": "No marker found in any view."
+ },
+ "H13": {
+  "current": "P",
+  "finding": "Guest links never expired; tokens could repeat inside one snapshot.",
+  "work": "Optional link expiry (410 after it); duplicate tokens refused; revoked links 404 on republish; cross-wedding token claims refused.",
+  "source": "apps/api/portal.js, apps/web/components/portal.mjs",
+  "tests": [
+   "api:revoked and expired links stop working",
+   "api:one wedding key cannot read another wedding",
+   "api:portal publishes, accepts guest replies"
+  ],
+  "expected": "Expired guest and staff links return 410; revoked 404; foreign secret 403; stolen token 409.",
+  "observed": "As expected."
+ },
+ "G01": {
+  "finding": "Family edits replaced rules with a projection that dropped others and planner-only fields.",
+  "work": "apply_family merges each rule with its stored version; side, relation and age survive edits.",
+  "source": "infrastructure/drafts/permissions.py (merged_rule, apply_family)",
+  "tests": [
+   "py:test_family_editor_sees_both_sides_and_keeps_hidden_rule_fields",
+   "py:test_family_editor_cannot_widen_access_through_a_patch",
+   "web:map questions use actual assignments"
+  ],
+  "expected": "After a family save, separate rule keeps others=[g2] and its private reason; guest notes and link token survive.",
+  "observed": "As expected."
+ },
+ "E16": {
+  "current": "P",
+  "finding": "Guest links mixed the approved chairs with the draft roster, room and meal counts.",
+  "work": "publishedView builds guest, staff and 3D views from one approved revision; live RSVP shown separately; drafts labelled. CSV, XLSX and Markdown compared with the chart document.",
+  "source": "apps/web/components/portal.mjs (publishedView), StaffView.js",
+  "tests": [
+   "web:guest and staff links use the approved revision",
+   "web:a declined guest loses the published seat",
+   "web:without approval the snapshot is labelled",
+   "py:test_every_allowed_report_audience_is_private",
+   "py:test_every_channel_lists_the_same_seating"
+  ],
+  "expected": "Names, seats, room and plate counts all from approved revision 4; draft edits absent.",
+  "observed": "As expected."
+ },
+ "L06": {
+  "current": "P",
+  "finding": "A stale replayed cancellation could override a newer reply.",
+  "work": "Replies ordered by tap time on server and planner; declines release seats once.",
+  "source": "apps/api/portal.js (latest), apps/web/components/portal.mjs (applyInbox)",
+  "tests": [
+   "web:the planner applies replies by tap time",
+   "web:a declined guest loses the published seat",
+   "api:retried and replayed replies are stored once"
+  ],
+  "expected": "Older queued decline arriving after a newer confirm is ignored; seat kept.",
+  "observed": "As expected."
+ },
+ "L08": {
+  "current": "P",
+  "finding": "Offline replays and retries had no idempotency key.",
+  "work": "Each tap carries requestId and tap time; server stores it once; door marks ordered by observedAt with a 3-day window.",
+  "source": "apps/web/components/GuestPortal.js, SharePanel.js, apps/api/portal.js, infrastructure/drafts/events.py",
+  "tests": [
+   "api:retried and replayed replies are stored once",
+   "py:test_door_checkins_are_idempotent_and_ordered",
+   "py:test_ticket_is_single_use"
+  ],
+  "expected": "Duplicate request stored once; older door mark returns ignored=stale; newer mark kept.",
+  "observed": "As expected."
+ },
+ "L10": {
+  "work": "Door marks merge on a fresh read; all other writes still require the current version.",
+  "source": "infrastructure/drafts/events.py (dispatch)",
+  "tests": [
+   "py:test_shared_events_and_stale_saves",
+   "py:test_door_checkins_are_idempotent_and_ordered"
+  ],
+  "expected": "Stale plan save 409; stale door mark without tap time 409.",
+  "observed": "As expected."
+ },
+ "L05": {
+  "tests": [
+   "py:test_door_checkins_are_idempotent_and_ordered",
+   "web:pending previews cannot change actual replies"
+  ],
+  "expected": "Check-in recorded once per tap.",
+  "observed": "As expected."
+ },
+ "D01": {
+  "current": "P",
+  "finding": "Names-only PDF gave 464 guests (page titles, dates, headings, footers); structured PDF lost every column.",
+  "work": "Layout-position column reader with header refresh per page; delimiter lines kept; page furniture detection; NFKC for ligatures.",
+  "source": "services/solver/baithak/ingestion.py (pdf_tables, by_position, furniture)",
+  "tests": [
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.pdf]",
+   "py:test_names_only_pdf_is_the_same_400_names",
+   "py:test_graph_qa_scoped_to_importing_owner"
+  ],
+  "expected": "Structured PDF: 400 rows, all 10 columns. Names-only: same 400 names in order, 64 lines skipped.",
+  "observed": "As expected on synthetic PDFs printed by Chrome."
+ },
+ "D02": {
+  "current": "P",
+  "finding": "DOCX tables became one guest per cell (3,244); DOC unsupported.",
+  "work": "DOCX tables and paragraphs in body order; Word 97 binary reader (OLE + piece table, cell marks with fixed row width).",
+  "source": "services/solver/baithak/ingestion.py (docx_tables, ole_streams, doc_text, doc_tables)",
+  "tests": [
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.docx]",
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.doc]"
+  ],
+  "expected": "400 guests with every field.",
+  "observed": "As expected. Synthetic DOC has cell marks but no table formatting records; macOS textutil reads it as Word."
+ },
+ "D03": {
+  "current": "P",
+  "finding": "Only the first worksheet file was read (200 of 400); XLS unsupported.",
+  "work": "All sheets in workbook tab order with sheet provenance; sheets without a Name column reported; BIFF8 reader (SST + CONTINUE, LABEL, NUMBER, RK, MULRK, cached formula results).",
+  "source": "services/solver/baithak/ingestion.py (xlsx_tables, xls_tables)",
+  "tests": [
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.xlsx]",
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.xls]",
+   "py:test_xlsx_extracts_columns_by_heading",
+   "py:test_macros_are_never_run"
+  ],
+  "expected": "400 guests from Bride side and Groom side sheets; Read me sheet reported.",
+  "observed": "As expected."
+ },
+ "D04": {
+  "tests": [
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.csv]",
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.tsv]",
+   "py:test_held_out_reordered_renamed_columns"
+  ],
+  "expected": "400 guests; held-out reordered and renamed columns read correctly.",
+  "observed": "As expected."
+ },
+ "D07": {
+  "current": "P",
+  "work": "One table model and heading search (first 25 rows) for every format.",
+  "source": "services/solver/baithak/ingestion.py",
+  "tests": [
+   "py:test_structured_formats_reproduce_the_brief_counts"
+  ],
+  "expected": "Brief counts from every format.",
+  "observed": "As expected."
+ },
+ "D08": {
+  "current": "P",
+  "work": "NFKC normalisation; numbered and bulleted lists; non-Latin names.",
+  "source": "services/solver/baithak/ingestion.py",
+  "tests": [
+   "py:test_held_out_numbered_and_bulleted",
+   "py:test_identical_and_non_latin_names",
+   "py:test_pasted_names_and_duplicates"
+  ],
+  "expected": "Names exact, in order.",
+  "observed": "As expected."
+ },
+ "D09": {
+  "current": "P",
+  "work": "Column positions from the heading line; runs crossing a column edge are split.",
+  "source": "services/solver/baithak/ingestion.py (by_position)",
+  "tests": [
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.pdf]"
+  ],
+  "expected": "Empty Needs and Notes cells stay empty, no shifted columns.",
+  "observed": "As expected.",
+  "blocked": "PubTables-1M / GriTS benchmark needs a large dataset download (permission required); results here are on synthetic documents only."
+ },
+ "D10": {
+  "current": "P",
+  "finding": "Scanned PDFs failed with No text found.",
+  "work": "Scan images (JPEG or raw pixels) read by Tesseract with page, time and size limits; I/l correction; OCR rows flagged.",
+  "source": "services/solver/baithak/ingestion.py (page_images, ocr, ocr_case)",
+  "tests": [
+   "py:test_scanned_pdf_is_read_by_ocr",
+   "py:test_scans_without_ocr_installed",
+   "py:test_ocr_page_limit"
+  ],
+  "expected": ">=98 of 100 names exact; clear message where OCR is absent.",
+  "observed": "100 of 100 exact on the synthetic scan.",
+  "blocked": "The Lambda image has no Tesseract: OCR works on the local server only until the image adds it."
+ },
+ "D11": {
+  "tests": [
+   "py:test_names_only_pdf_is_the_same_400_names",
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.pdf]"
+  ],
+  "expected": "16 and 13 page PDFs read in order.",
+  "observed": "As expected."
+ },
+ "D12": {
+  "current": "P",
+  "finding": "Headers and footers were imported as guests.",
+  "work": "Lines repeated at page tops or bottoms, page numbers and headings are skipped and listed for review.",
+  "source": "services/solver/baithak/ingestion.py (furniture, names_only)",
+  "tests": [
+   "py:test_names_only_pdf_is_the_same_400_names",
+   "py:test_structured_formats_match_the_roster_field_by_field[guest-list.pdf]"
+  ],
+  "expected": "64 skipped lines, none imported.",
+  "observed": "As expected."
+ },
+ "D13": {
+  "current": "P",
+  "finding": "No duplicate detection.",
+  "work": "Same-name groups reported with rows and family; duplicate Guest IDs left unresolved, never merged.",
+  "source": "services/solver/baithak/ingestion.py",
+  "tests": [
+   "py:test_pasted_names_and_duplicates",
+   "py:test_duplicate_guest_ids_are_unresolved",
+   "py:test_identical_and_non_latin_names"
+  ],
+  "expected": "Amit Shah x2 reported as different families.",
+  "observed": "As expected."
+ },
+ "D14": {
+  "current": "P",
+  "finding": "Guest ID column was dropped.",
+  "work": "externalId kept; stable opaque id derived from it.",
+  "source": "services/solver/baithak/ingestion.py",
+  "tests": [
+   "py:test_structured_formats_match_the_roster_field_by_field",
+   "py:test_ids_are_stable_across_formats"
+  ],
+  "expected": "G001-G400 kept; same IDs from every format.",
+  "observed": "As expected."
+ },
+ "D15": {
+  "current": "P",
+  "finding": "Family ID column was dropped.",
+  "work": "familyId kept and used as the family group when no family name exists.",
+  "source": "services/solver/baithak/ingestion.py",
+  "tests": [
+   "py:test_structured_formats_match_the_roster_field_by_field",
+   "py:test_structured_formats_reproduce_the_brief_counts"
+  ],
+  "expected": "112 families.",
+  "observed": "As expected."
+ },
+ "D16": {
+  "current": "P",
+  "finding": "Side, relationship, age group and the Needs column were lost.",
+  "work": "Aliases for 10 columns; Needs sets wheelchair, warmth and highchair; all source columns kept in guest.source; unknown fields listed.",
+  "source": "services/solver/baithak/ingestion.py (build_guest, KNOWN_FROM)",
+  "tests": [
+   "py:test_structured_formats_match_the_roster_field_by_field",
+   "py:test_names_only_pdf_is_the_same_400_names"
+  ],
+  "expected": "All fields equal the roster.",
+  "observed": "As expected."
+ },
+ "D17": {
+  "tests": [
+   "py:test_file_and_rows_boundaries",
+   "api:rejects unsupported files"
+  ],
+  "expected": "25 MiB and 5,000-row limits.",
+  "observed": "As expected."
+ },
+ "D18": {
+  "tests": [
+   "py:test_import_keeps_duplicate_names_and_unresolved_rows",
+   "py:test_unrecognized_accessibility_requirement"
+  ],
+  "expected": "Bad rows unresolved with reasons.",
+  "observed": "As expected."
+ },
+ "D19": {
+  "current": "P",
+  "finding": "Import was one blocking request.",
+  "work": "Durable import jobs: file store locally, DynamoDB on AWS, Lambda self-invokes asynchronously; web submits and polls.",
+  "source": "services/solver/baithak/jobs.py, service.py, lambda_handler.py, apps/web/components/import-jobs.mjs",
+  "tests": [
+   "py:test_service_submit_poll_cancel",
+   "py:test_lambda_runs_jobs_in_a_separate_async_invocation",
+   "web:imports run as idempotent jobs"
+  ],
+  "expected": "202 then done; work in a separate invocation.",
+  "observed": "As expected offline.",
+  "live": true,
+  "blocked": "Not run against AWS: deploying the template needs permission."
+ },
+ "D20": {
+  "current": "P",
+  "work": "Job states queued, running, done, failed, cancelled with history.",
+  "source": "services/solver/baithak/jobs.py, service.py, lambda_handler.py, apps/web/components/import-jobs.mjs",
+  "tests": [
+   "py:test_same_key_returns_the_same_job",
+   "web:imports run as idempotent jobs"
+  ],
+  "expected": "Poll reports each state.",
+  "observed": "As expected."
+ },
+ "D21": {
+  "current": "P",
+  "work": "Leases recover crashed workers; temporary errors retry with backoff then dead-letter.",
+  "source": "services/solver/baithak/jobs.py, service.py, lambda_handler.py, apps/web/components/import-jobs.mjs",
+  "tests": [
+   "py:test_a_crashed_worker_is_recovered",
+   "py:test_temporary_failures_retry"
+  ],
+  "expected": "Recovered after lease; 3 attempts then dead letter.",
+  "observed": "As expected."
+ },
+ "D22": {
+  "current": "P",
+  "work": "Job id from owner, kind and idempotency key; mismatched payload refused; stable guest IDs on re-import.",
+  "source": "services/solver/baithak/jobs.py, service.py, lambda_handler.py, apps/web/components/import-jobs.mjs, services/solver/baithak/ingestion.py",
+  "tests": [
+   "py:test_same_key_returns_the_same_job",
+   "py:test_ids_are_stable_across_formats"
+  ],
+  "expected": "Same key, same job, work once.",
+  "observed": "As expected."
+ },
+ "I09": {
+  "current": "P",
+  "work": "Durable import jobs with recovery and dead letter (see D19-D22).",
+  "source": "services/solver/baithak/jobs.py, service.py, lambda_handler.py, apps/web/components/import-jobs.mjs, infrastructure/template.yaml",
+  "tests": [
+   "py:test_a_crashed_worker_is_recovered",
+   "py:test_dynamo_store_uses_compare_and_set",
+   "py:test_a_lasting_platform_fault",
+   "py:test_the_dead_letter_queue"
+  ],
+  "expected": "Compare-and-set on DynamoDB; recovery.",
+  "observed": "As expected with a mocked DynamoDB.",
+  "live": true,
+  "blocked": "Live DynamoDB not exercised."
+ },
+ "F04": {
+  "current": "P",
+  "tests": [
+   "py:test_structured_formats_reproduce_the_brief_counts",
+   "py:test_names_only_pdf_is_the_same_400_names"
+  ],
+  "expected": "Every format parses to 400.",
+  "observed": "As expected."
+ },
+ "F05": {
+  "current": "P",
+  "tests": [
+   "py:test_structured_formats_match_the_roster_field_by_field",
+   "py:test_scanned_pdf_is_read_by_ocr"
+  ],
+  "expected": "Guests equal the roster.",
+  "observed": "As expected."
+ },
+ "G02": {
+  "tests": [
+   "py:test_structured_formats_reproduce_the_brief_counts",
+   "py:test_held_out_reordered_renamed_columns"
+  ],
+  "expected": "Bulk import of 400.",
+  "observed": "As expected."
+ },
+ "N01": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Intent extraction)",
+  "work": "Clause-level intent: together, apart, separate, table, head table, distribution, role, proximity, precedence, need, remove.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U001]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "1 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N02": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Named entities)",
+  "work": "Guest names, @references, table numbers in digits or words, venue objects and distances are extracted.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U001]",
+   "py:test_utterance[U010]",
+   "py:test_utterance[U028]",
+   "py:test_utterance[U045]"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "4 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N03": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Guest identification)",
+  "work": "Full names and nicknames resolve to one guest by ID; first names only when unique.",
+  "source": "services/solver/baithak/commands.py, services/solver/baithak/identity.py",
+  "tests": [
+   "py:test_utterance[U001]",
+   "py:test_utterance[U002]",
+   "py:test_two_rajs_are_never_confused"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "2 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N04": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Family identification)",
+  "work": "\"X family\", \"X's family\" and \"X ki family\" expand to family members.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U025]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "1 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N06": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Fuzzy candidate search)",
+  "work": "Close spellings are suggested, never applied (Jaro-Winkler on sound-folded names).",
+  "source": "services/solver/baithak/commands.py, services/solver/baithak/identity.py",
+  "tests": [
+   "py:test_utterance[U008]",
+   "py:test_two_rajs_are_never_confused",
+   "py:test_a_close_spelling_is_suggested_and_never_acted_on"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "1 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N07": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Partial names)",
+  "work": "Partial names such as \"Raj D\" resolve when unique; \"Raj\" alone asks.",
+  "source": "services/solver/baithak/commands.py, services/solver/baithak/identity.py",
+  "tests": [
+   "py:test_utterance[U006]",
+   "py:test_two_rajs_are_never_confused"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "1 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N08": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Ambiguity)",
+  "work": "Shared first names and duplicate full names go to unresolved with every candidate.",
+  "source": "services/solver/baithak/commands.py, services/solver/baithak/identity.py",
+  "tests": [
+   "py:test_utterance[U006]",
+   "py:test_utterance[U048]",
+   "py:test_held_out_accuracy",
+   "py:test_two_rajs_are_never_confused"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "2 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N10": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Contextual references)",
+  "work": "\"there\", \"same table\" and pronouns refer to the previous instruction.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U031]",
+   "py:test_utterance[U032]"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "2 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N11": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Pronouns)",
+  "work": "them, they, her, him, unhe, unko carry the previous guests.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U031]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "1 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N12": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Negation)",
+  "work": "not, never, don't, mat, nahi turn together into apart or separate.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U003]",
+   "py:test_utterance[U004]",
+   "py:test_utterance[U039]",
+   "py:test_utterance[U043]",
+   "py:test_utterance[U049]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "5 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N13": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Multiple instructions)",
+  "work": "Several instructions per message, split at sentence ends and at \"and\"/\"also\"/\"then\" that start a new instruction.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U030]",
+   "py:test_utterance[U031]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "2 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N14": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Constraint classification)",
+  "work": "Every instruction is classified into one of the nine solver rule types or a guest need.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U005]",
+   "py:test_utterance[U009]",
+   "py:test_utterance[U011]",
+   "py:test_utterance[U012]",
+   "py:test_utterance[U013]",
+   "py:test_utterance[U014]",
+   "py:test_utterance[U015]",
+   "py:test_utterance[U016]",
+   "py:test_utterance[U017]",
+   "py:test_utterance[U018]",
+   "py:test_utterance[U019]",
+   "py:test_utterance[U024]",
+   "py:test_held_out_accuracy",
+   "py:test_every_rule_type_is_reachable_from_text"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "12 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N15": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Required and preferred)",
+  "work": "\"if possible\", \"ideally\", \"agar ho sake\" set mandatory false; must/always keep it true; required proximity asks for metres.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U020]",
+   "py:test_utterance[U021]",
+   "py:test_utterance[U022]",
+   "py:test_utterance[U023]",
+   "py:test_utterance[U040]",
+   "py:test_utterance[U044]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "6 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N16": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Numerical extraction)",
+  "work": "\"needs a wheelchair\", \"feels the cold\" become guest needs.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U028]",
+   "py:test_utterance[U029]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "2 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N18": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Zone identification)",
+  "work": "front, back, left, right and centre map to tables by their position in the room.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U018]",
+   "py:test_utterance[U026]",
+   "py:test_utterance[U027]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "3 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N19": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Relationship extraction)",
+  "work": "Groups by relationship, side, age, need and role: grandparents, kids, bride side, photographers.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U013]",
+   "py:test_utterance[U014]",
+   "py:test_utterance[U024]",
+   "py:test_utterance[U046]"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "4 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N20": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Modify requirements)",
+  "work": "\"instead\", \"actually\", \"change\" replace the earlier rule for the same guests.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U035]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "1 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N21": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Remove requirements)",
+  "work": "\"remove/cancel/delete the rule about X\" removes matching rules, or says none match.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U033]",
+   "py:test_utterance[U034]",
+   "py:test_utterance[U036]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "3 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N27": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Hallucination prevention)",
+  "work": "Unknown names, tables and instructions are reported, never invented; nothing applies while a name is in doubt.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U007]",
+   "py:test_utterance[U008]",
+   "py:test_utterance[U036]",
+   "py:test_utterance[U037]",
+   "py:test_utterance[U047]",
+   "py:test_held_out_accuracy",
+   "py:test_two_rajs_are_never_confused",
+   "py:test_a_close_spelling_is_suggested_and_never_acted_on",
+   "py:test_commands_without_names_never_get_a_name_suggestion"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "5 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N30": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Multilingual requirements)",
+  "work": "Devanagari instructions: transliterated and matched by sound to Latin names.",
+  "source": "services/solver/baithak/commands.py, services/solver/baithak/identity.py",
+  "tests": [
+   "py:test_utterance[U042]",
+   "py:test_utterance[U043]",
+   "py:test_utterance[U044]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "3 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N31": {
+  "current": "P",
+  "finding": "Before: only together, apart and fixed_table through a model; nothing without one. (Hinglish)",
+  "work": "Hinglish: saath, alag, door, paas, bithao, rakho, agar ho sake, ki family, ke andar.",
+  "source": "services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_utterance[U038]",
+   "py:test_utterance[U039]",
+   "py:test_utterance[U040]",
+   "py:test_utterance[U041]",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Each tagged utterance in qa/fixtures/utterances.json parses to its expected typed output.",
+  "observed": "4 tagged utterances pass; held-out set 21/25 on first run (84%), 25/25 after fixes."
+ },
+ "N09": {
+  "current": "P",
+  "finding": "No nicknames.",
+  "work": "Nickname, alias and aka columns import as aliases; aliases match like names.",
+  "source": "services/solver/baithak/ingestion.py, services/solver/baithak/guest_graph.py, services/solver/baithak/retrieval.py",
+  "tests": [
+   "py:test_nicknames_from_the_list_resolve"
+  ],
+  "expected": "\"Is Nehu coming?\" answers for Neha Kulkarni.",
+  "observed": "As expected."
+ },
+ "K06": {
+  "current": "P",
+  "finding": "No embeddings.",
+  "work": "Local deterministic embedding: hashed sound-folded words, character trigrams and a seating concept vocabulary, 128 dimensions. Lexical-semantic, not a learned model; no download, nothing leaves the server.",
+  "source": "services/solver/baithak/retrieval.py",
+  "tests": [
+   "py:test_vector_index_is_stored_compact_and_reloads_the_same"
+  ],
+  "expected": "Deterministic unit vectors.",
+  "observed": "As expected."
+ },
+ "K07": {
+  "current": "P",
+  "finding": "No vector store.",
+  "work": "int8 vectors stored inside the guest graph document (about 850 KB at 5,000 guests); rebuilt for graphs saved before.",
+  "source": "services/solver/baithak/retrieval.py, guest_graph.build_graph",
+  "tests": [
+   "py:test_vector_index_is_stored_compact_and_reloads_the_same",
+   "py:test_index_never_holds_private_fields"
+  ],
+  "expected": "Reloaded index gives the same results within quantisation error; no private fields.",
+  "observed": "As expected."
+ },
+ "K08": {
+  "current": "P",
+  "finding": "Free-text questions got a summary or nothing.",
+  "work": "Vector search over guest name, family, side, relationship, RSVP and needs; misspelt words corrected against the list's own words.",
+  "source": "services/solver/baithak/guest_graph.py, services/solver/baithak/retrieval.py",
+  "tests": [
+   "py:test_hybrid_search_answers_free_text_questions",
+   "py:test_a_misspelt_word_is_corrected_and_said"
+  ],
+  "expected": "\"help walking\" returns the 6 wheelchair guests; \"clasmates\" = \"classmates\".",
+  "observed": "As expected on the synthetic roster."
+ },
+ "K10": {
+  "current": "P",
+  "finding": "Keyword only.",
+  "work": "BM25 and vector lists fused by reciprocal rank; every query word must hold (literal, then concept, then vector).",
+  "source": "services/solver/baithak/guest_graph.py, services/solver/baithak/retrieval.py",
+  "tests": [
+   "py:test_hybrid_search_answers_free_text_questions"
+  ],
+  "expected": "Groom-side cousins = 27, Mehta cousins = 3, unknown family = none.",
+  "observed": "As expected."
+ },
+ "K22": {
+  "current": "P",
+  "finding": "Without a model the interpreter returned 503.",
+  "work": "Local parser serves /api/interpret when no model is set or every model fails, locally and in the AWS worker; config says nothing is shared.",
+  "source": "services/solver/service.py, services/solver/baithak/ai_jobs.py, apps/web/components/FamilyAccess.js",
+  "tests": [
+   "py:test_without_a_model_instructions_are_read_locally",
+   "py:test_a_failing_model_falls_back_to_local_reading",
+   "py:test_aws_worker_reads_locally_when_every_model_fails"
+  ],
+  "expected": "Typed rules with provider local and the failure reason.",
+  "observed": "As expected offline."
+ },
+ "A35": {
+  "current": "P",
+  "finding": "Without a model the interpreter returned 503.",
+  "work": "Local parser serves /api/interpret when no model is set or every model fails, locally and in the AWS worker; config says nothing is shared.",
+  "source": "services/solver/service.py, services/solver/baithak/ai_jobs.py, apps/web/components/FamilyAccess.js",
+  "tests": [
+   "py:test_without_a_model_instructions_are_read_locally",
+   "py:test_a_failing_model_falls_back_to_local_reading",
+   "py:test_aws_worker_reads_locally_when_every_model_fails"
+  ],
+  "expected": "Typed rules with provider local and the failure reason.",
+  "observed": "As expected offline."
+ },
+ "K19": {
+  "current": "P",
+  "finding": "Accuracy was never measured.",
+  "work": "Utterance set (49) and a held-out set (25) scored by test; held-out first-run result kept in qa/results/heldout-utterances.first-run.json.",
+  "source": "qa/fixtures/utterances.json, qa/fixtures/utterances-heldout.json, qa/tests/test_utterances.py",
+  "tests": [
+   "py:test_held_out_accuracy",
+   "py:test_utterance["
+  ],
+  "expected": "Held-out at least 80%, fixed before the first run.",
+  "observed": "First held-out run 21/25 = 84%. After fixing the four gaps 25/25, which no longer counts as held out. Author-written held-out set, not independent users. Held-out first run 21/25 = 84% (kept in qa/results/heldout-utterances.first-run.json); the four misses were then fixed, so 25/25 is no longer a held-out score."
+ },
+ "A08": {
+  "current": "P",
+  "finding": "Venue objects only from the floor plan UI.",
+  "work": "add_amenity, update_amenity, remove_amenity tools with typed fields; removal blocked while a rule uses the object.",
+  "source": "apps/web/components/commands.mjs",
+  "tests": [
+   "web:ledger A08"
+  ],
+  "expected": "Add, move, remove; bad type or position refused.",
+  "observed": "As expected."
+ },
+ "A30": {
+  "current": "P",
+  "finding": "Table explanation was prose only.",
+  "work": "explain_table returns numbers: capacity, seated, free, rules kept, needs met, families, issues, distances.",
+  "source": "apps/web/components/commands.mjs (tableNumbers)",
+  "tests": [
+   "web:ledger A30"
+  ],
+  "expected": "Numbers match the plan.",
+  "observed": "As expected."
+ },
+ "A33": {
+  "current": "P",
+  "finding": "Nested table and venue changes were not type-checked.",
+  "work": "Each nested field has a type and range check.",
+  "source": "apps/web/components/commands.mjs (typed)",
+  "tests": [
+   "web:ledger A33",
+   "web:51 distinct command schemas"
+  ],
+  "expected": "Wrong types and ranges refused.",
+  "observed": "As expected."
+ },
+ "C06": {
+  "current": "P",
+  "finding": "No whole-table lock.",
+  "work": "A locked table pins its occupants and admits nobody new, in first seating and repair; lock checkbox in the floor plan and typed tool field.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py, apps/web/components/FloorPlan.js, commands.mjs",
+  "tests": [
+   "py:test_a_locked_table_keeps_its_people_and_takes_nobody_new",
+   "web:ledger C06"
+  ],
+  "expected": "Occupants keep chairs; others seated elsewhere; infeasible when only locked room remains.",
+  "observed": "As expected."
+ },
+ "T22": {
+  "current": "P",
+  "finding": "Heaters were decoration; warmth was hand-marked per chair.",
+  "work": "Chairs within a working heater's radius (default 3 m) are warm unless the planner marked them not warm.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py",
+  "tests": [
+   "py:test_heaters_warm_nearby_chairs_and_a_failed_heater_does_not"
+  ],
+  "expected": "Warm guests sit by the heater; a failed heater is reported as a shortage.",
+  "observed": "As expected."
+ },
+ "T23": {
+  "current": "P",
+  "finding": "No warm coverage.",
+  "work": "Heater radius and warm zones give each chair its warmth source.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py",
+  "tests": [
+   "py:test_heaters_warm_nearby_chairs"
+  ],
+  "expected": "4 chairs covered.",
+  "observed": "As expected."
+ },
+ "T24": {
+  "current": "P",
+  "finding": "No cold coverage.",
+  "work": "Draughty zones mark chairs draughty; infants never sit there.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py",
+  "tests": [
+   "py:test_infants_never_sit_in_a_draught"
+  ],
+  "expected": "Infants elsewhere.",
+  "observed": "As expected."
+ },
+ "T25": {
+  "current": "P",
+  "finding": "No draught exposure model.",
+  "work": "Draught derived from zone geometry, identical to the floor plan's chair positions.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py",
+  "tests": [
+   "py:test_infants_never_sit_in_a_draught",
+   "py:test_chair_positions_match_the_floor_plan"
+  ],
+  "expected": "Same chair coordinates as venue-model.mjs to 1e-9 m.",
+  "observed": "As expected."
+ },
+ "G16": {
+  "current": "P",
+  "finding": "Highchair was a flag with no seating effect.",
+  "work": "Tables declare highchair spaces; once declared, guests needing one are seated there; shortage reported.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py, apps/web/components/FloorPlan.js",
+  "tests": [
+   "py:test_highchair_spaces_are_needed_once_declared"
+  ],
+  "expected": "Infants in highchair spaces; 2 infants for 1 space is infeasible; legacy plans unchanged.",
+  "observed": "As expected."
+ },
+ "C15": {
+  "current": "P",
+  "finding": "Children could be seated away from their adults.",
+  "work": "Each child or infant sits at a guardian's table (named, or an adult of the family, reported) and beside them where chairs allow.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py",
+  "tests": [
+   "py:test_children_sit_beside_a_guardian",
+   "web:ledger C06 G10 C15"
+  ],
+  "expected": "Same table and neighbouring chair.",
+  "observed": "As expected; without the feature the child is not even at the same table."
+ },
+ "G11": {
+  "current": "P",
+  "finding": "Age had no seating effect.",
+  "work": "Age and type drive guardian seating, draught exclusion for infants and age-selected rules.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py",
+  "tests": [
+   "py:test_rules_can_select_guests_by_age",
+   "py:test_infants_never_sit_in_a_draught"
+  ],
+  "expected": "See tests.",
+  "observed": "As expected."
+ },
+ "C13": {
+  "current": "P",
+  "finding": "No age predicates.",
+  "work": "Rules may select guests by ageBelow, ageAtLeast or type instead of a list.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py",
+  "tests": [
+   "py:test_rules_can_select_guests_by_age"
+  ],
+  "expected": "Under-13s kept 4 m from the bar.",
+  "observed": "As expected."
+ },
+ "G10": {
+  "current": "P",
+  "finding": "VIP was only a priority number.",
+  "work": "vip flag and prefers wish (venue object or table) on guests; typed in the editor.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py, apps/web/components/commands.mjs",
+  "tests": [
+   "py:test_vip_wishes_become_preferences_not_requirements",
+   "web:ledger C06 G10 C15"
+  ],
+  "expected": "VIP at a front table, wish honoured.",
+  "observed": "As expected."
+ },
+ "C14": {
+  "current": "P",
+  "finding": "No VIP objective.",
+  "work": "VIP wishes become soft rules scored by the optimiser; never outrank a required rule.",
+  "source": "services/solver/baithak/care.py, services/solver/seating_rules.py (suitable), services/solver/solver.py",
+  "tests": [
+   "py:test_vip_wishes_become_preferences_not_requirements"
+  ],
+  "expected": "Without the flag the same guest is not at the front; with it they are.",
+  "observed": "As expected."
+ },
+ "V15": {
+  "current": "P",
+  "finding": "Non-Latin and identical names needed stable distinct identities.",
+  "work": "Opaque IDs from external ID or name, family and occurrence; Devanagari transliterated and matched by sound.",
+  "source": "services/solver/baithak/ingestion.py, identity.py",
+  "tests": [
+   "py:test_identical_and_non_latin_names",
+   "py:test_devanagari_names_meet_their_latin_spelling"
+  ],
+  "expected": "Distinct stable IDs; राज घोष = Raj Ghosh.",
+  "observed": "As expected."
+ },
+ "R01": {
+  "current": "P",
+  "finding": "Late confirmation verified only in the web practice wedding.",
+  "work": "repair-397 on the 400-guest synthetic roster through the Python solver, checked by qa/checker.py.",
+  "source": "qa/tests/test_repair_397.py (synthetic roster, qa/fixtures/documents/guest-list.csv), services/solver/solver.py",
+  "tests": [
+   "py:test_the_brief_counts_change_as_stated",
+   "py:test_confirming_f112_moves_only_neha",
+   "web:one RSVP repair preserves approved evidence"
+  ],
+  "expected": "397→400 confirmed; veg 219→222; wheelchairs 5→6; only G005 Neha Kulkarni moves T8-C1→T12-C10; G398 at T8-C9; G399, G400 at T8; 396 keep chairs.",
+  "observed": "As expected (synthetic roster, not the original PDFs)."
+ },
+ "R05": {
+  "current": "P",
+  "finding": "Minimum movement needed an end-to-end proof on the brief case.",
+  "work": "Objective (N+1) x table moves + chair moves; result (1,1) equals the lower bound, recomputed by the checker.",
+  "source": "services/solver/solver.py, qa/checker.py",
+  "tests": [
+   "py:test_confirming_f112_moves_only_neha"
+  ],
+  "expected": "tableMoves 1, chairMoves 1, lower bound 1.",
+  "observed": "As expected."
+ },
+ "S17": {
+  "current": "P",
+  "finding": "See R05.",
+  "work": "Same test.",
+  "source": "services/solver/solver.py",
+  "tests": [
+   "py:test_confirming_f112_moves_only_neha"
+  ],
+  "expected": "(1,1).",
+  "observed": "As expected."
+ },
+ "S19": {
+  "current": "P",
+  "finding": "Pins needed a forced-conflict test.",
+  "work": "Seven pins at T8 preserved; an eighth pin (Neha at T8-C1) makes repair-397 infeasible with an explanation naming the pins.",
+  "source": "qa/tests/test_repair_397.py (synthetic roster, qa/fixtures/documents/guest-list.csv)",
+  "tests": [
+   "py:test_an_eighth_pin_makes_it_infeasible",
+   "py:test_confirming_f112_moves_only_neha"
+  ],
+  "expected": "Infeasible, no seating, alternatives include \"Unpin Neha Kulkarni\".",
+  "observed": "As expected."
+ },
+ "R17": {
+  "current": "P",
+  "finding": "Revalidation used the solver's own rule code.",
+  "work": "qa/checker.py: an independent hard-rule checker (all 9 rule types, pins, chair needs, capacity) re-checks every repair result.",
+  "source": "qa/checker.py",
+  "tests": [
+   "py:test_the_approved_chart_is_valid",
+   "py:test_confirming_f112_moves_only_neha",
+   "py:test_swap_counts_match_a_brute_force_recount"
+  ],
+  "expected": "No violations.",
+  "observed": "As expected."
+ },
+ "S21": {
+  "current": "P",
+  "finding": "Proof scope was stated but untested.",
+  "work": "Result says what is certified: full-search minimum, or lower bound attained over vacancies; preferences never certified.",
+  "source": "services/solver/solver.py",
+  "tests": [
+   "py:test_confirming_f112_moves_only_neha"
+  ],
+  "expected": "Vacancy search meeting the table lower bound.",
+  "observed": "As expected."
+ },
+ "O09": {
+  "current": "P",
+  "finding": "Social formula untested against an independent computation.",
+  "work": "0.6 x lowest fit + 0.4 x mean cohesion − isolated share, recomputed in qa/checker.py from pair similarities only.",
+  "source": "services/solver/social.py, qa/checker.py",
+  "tests": [
+   "py:test_the_formula_matches_an_independent_recomputation",
+   "py:test_the_weights_are_exactly_point_six_and_point_four",
+   "py:test_the_api_reports_the_same_number"
+  ],
+  "expected": "Equal to 1e-12 on 25 random rosters and through /api/social.",
+  "observed": "As expected after fixing the checker: a match needs similarity above 0 even when the threshold is 0."
+ },
+ "O11": {
+  "current": "P",
+  "finding": "See O09.",
+  "work": "Same tests.",
+  "source": "services/solver/social.py",
+  "tests": [
+   "py:test_the_weights_are_exactly_point_six_and_point_four"
+  ],
+  "expected": "Exact weights.",
+  "observed": "As expected."
+ },
+ "C20": {
+  "current": "P",
+  "finding": "Failures said only \"No legal seating exists\".",
+  "work": "Deletion filter over rules, pins, warmth needs and locks, each step a real solve; smallest conflicting set reported in the messages.",
+  "source": "services/solver/baithak/analytics.py, services/solver/solver.py",
+  "tests": [
+   "py:test_a_failed_seating_names_the_smallest_conflict",
+   "py:test_pins_and_warmth_can_be_part_of_a_conflict",
+   "py:test_when_chairs_run_out",
+   "py:test_an_eighth_pin_makes_it_infeasible"
+  ],
+  "expected": "Conflict {a,b,c}; the unrelated rule left out; capacity shortage stated plainly.",
+  "observed": "As expected. Found and fixed a solver crash (separate rule checked against unseated guests) on the way."
+ },
+ "C21": {
+  "current": "P",
+  "finding": "No alternatives offered.",
+  "work": "Each single relaxation in the conflict is re-solved; only verified ones are offered.",
+  "source": "services/solver/baithak/analytics.py",
+  "tests": [
+   "py:test_a_failed_seating_names_the_smallest_conflict"
+  ],
+  "expected": "Three alternatives, each re-solved feasible.",
+  "observed": "As expected."
+ },
+ "A16": {
+  "current": "P",
+  "finding": "The assistant received \"Pending review\" for failed solves.",
+  "work": "solveSummary passes conflict, verified alternatives and spare-heater proposals to the assistant.",
+  "source": "apps/web/components/commands.mjs, Planner.js",
+  "tests": [
+   "web:ledger A16"
+  ],
+  "expected": "Nothing to review; alternatives listed.",
+  "observed": "As expected."
+ },
+ "Q07": {
+  "current": "P",
+  "finding": "No drama meter.",
+  "work": "0–100 from how close apart-rule, separate-group and \"not beside\" pairs sit (neighbours 1, same table .7, nearby tables less); shown on the event desk.",
+  "source": "services/solver/baithak/analytics.py, apps/web/components/EventDesk.js, services/solver/service.py",
+  "tests": [
+   "py:test_drama_rises_as_people_kept_apart_sit_closer",
+   "py:test_the_social_route_reports"
+  ],
+  "expected": "Side by side 100 tense; apart lower; no pairs = no evidence.",
+  "observed": "As expected."
+ },
+ "Q08": {
+  "current": "P",
+  "finding": "No satisfaction score.",
+  "work": "Per guest share of their own rules, neighbour wishes, warmth wish and social fit honoured; guests without evidence excluded, not scored.",
+  "source": "services/solver/baithak/analytics.py",
+  "tests": [
+   "py:test_satisfaction_uses_only_each_guest_s_own_evidence"
+  ],
+  "expected": "g0, g5 0; g1 1; score 33 over 3 guests.",
+  "observed": "As expected."
+ },
+ "O08": {
+  "current": "P",
+  "finding": "See Q08.",
+  "work": "Per-guest values and least-served list.",
+  "source": "services/solver/baithak/analytics.py",
+  "tests": [
+   "py:test_satisfaction_uses_only_each_guest_s_own_evidence"
+  ],
+  "expected": "See Q08.",
+  "observed": "As expected."
+ },
+ "Q11": {
+  "current": "P",
+  "finding": "No accessibility fulfilment.",
+  "work": "Wheelchair, warmth, highchair, infant draught and near-washroom needs met/total.",
+  "source": "services/solver/baithak/analytics.py",
+  "tests": [
+   "py:test_accessibility_counts_every_chair_need",
+   "py:test_confirming_f112_moves_only_neha"
+  ],
+  "expected": "1/1 wheelchair, 0/1 warmth = 50%; repair-397 6/6 wheelchairs.",
+  "observed": "As expected."
+ },
+ "C10": {
+  "current": "P",
+  "finding": "Accessibility was wheelchair chairs only.",
+  "work": "Infant draught exclusion, highchair spaces and fulfilment reporting added to wheelchair and warmth.",
+  "source": "services/solver/baithak/care.py, services/solver/baithak/analytics.py",
+  "tests": [
+   "py:test_infants_never_sit_in_a_draught",
+   "py:test_highchair_spaces",
+   "py:test_accessibility_counts_every_chair_need"
+  ],
+  "expected": "See tests.",
+  "observed": "As expected."
+ },
+ "B10": {
+  "current": "P",
+  "finding": "Swap audit counts unverified.",
+  "work": "Brute-force recount with the independent checker's legality test over 12 seeded rosters.",
+  "source": "services/solver/neighbors.py, qa/tests/test_stability.py",
+  "tests": [
+   "py:test_swap_counts_match_a_brute_force_recount"
+  ],
+  "expected": "Same legal, mutual and one-sided counts.",
+  "observed": "As expected."
+ },
+ "R15": {
+  "current": "P",
+  "finding": "Spare heaters were not allocated.",
+  "work": "Greedy cover at table centres for missing warm (and warm+wheelchair) chairs, re-solved to verify; offered on a warmth shortage when the venue lists spare heaters.",
+  "source": "services/solver/baithak/analytics.py, services/solver/solver.py",
+  "tests": [
+   "py:test_spare_heaters_are_placed",
+   "py:test_a_warmth_shortage_comes_with_a_spare_heater_proposal"
+  ],
+  "expected": "One heater closes a 3-chair gap; verified feasible.",
+  "observed": "As expected."
+ },
+ "R14": {
+  "current": "P",
+  "finding": "No resource optimisation.",
+  "work": "Fewest spare heaters that close the warm-chair gap; highchair and warm shortages reported with counts.",
+  "source": "services/solver/baithak/analytics.py",
+  "tests": [
+   "py:test_spare_heaters_are_placed",
+   "py:test_highchair_spaces_are_needed_once_declared"
+  ],
+  "expected": "Minimal heaters; shortage messages.",
+  "observed": "As expected. Greedy, not proven minimal for every room."
+ },
+ "Q12": {
+  "current": "P",
+  "finding": "Heating availability not reported.",
+  "work": "Warm chairs derived per heater and zone (care notes), warm chairs needed vs after spare heaters.",
+  "source": "services/solver/baithak/care.py, services/solver/baithak/analytics.py",
+  "tests": [
+   "py:test_heaters_warm_nearby_chairs",
+   "py:test_spare_heaters_are_placed"
+  ],
+  "expected": "Counts reported.",
+  "observed": "As expected."
+ },
+ "E01": {
+  "current": "P",
+  "finding": "PDF only through the browser print dialog.",
+  "work": "Direct PDF writer (no library): table rosters, page numbers, WinAnsi text with escapes; characters outside it counted and reported, with Print / Save PDF kept for Hindi and Gujarati.",
+  "source": "apps/web/components/files.mjs, print-model.mjs, PrintStudio.js",
+  "tests": [
+   "py:test_the_pdf_opens_and_lists_every_table_in_order"
+  ],
+  "expected": "pypdf (strict) opens it; every table and seat in chart order; राज reported as 3 replaced characters.",
+  "observed": "As expected. Limitation kept visible: standard PDF fonts cannot draw Devanagari or Gujarati."
+ },
+ "E03": {
+  "current": "P",
+  "finding": "No native spreadsheet.",
+  "work": "XLSX writer (stored ZIP + SpreadsheetML): Guests and Tables sheets, frozen header, inline strings so formula-like names stay text.",
+  "source": "apps/web/components/files.mjs, print-model.mjs, PrintStudio.js",
+  "tests": [
+   "py:test_the_workbook_is_a_valid_office_file_with_every_guest"
+  ],
+  "expected": "Valid ZIP; 400 guest rows; 397 seated rows; \"=Jai…\" stored as text, no <f>.",
+  "observed": "As expected (read with zipfile and XML, not openpyxl, which is not installed)."
+ },
+ "I05": {
+  "current": "P",
+  "finding": "Single-step state machine: no retries, no failure handling.",
+  "work": "Retry only platform faults (2 s, 4 s, 8 s with jitter); bad plans fail at once; every failure parked in an encrypted 14-day SQS dead-letter queue with an alarm; messages carry the S3 key, never guest data.",
+  "source": "infrastructure/template.yaml, qa/stepfunctions.py (harness)",
+  "tests": [
+   "py:test_a_plan_is_solved_and_the_proposal_stored",
+   "py:test_platform_faults_retry",
+   "py:test_a_bad_plan_is_parked",
+   "py:test_a_lasting_platform_fault",
+   "py:test_the_dead_letter_queue"
+  ],
+  "expected": "Template definition run offline against the real worker.",
+  "observed": "As expected offline. Not deployed: live Step Functions behaviour needs an authorised AWS account (BLOCKED for live)."
+ },
+ "I13": {
+  "current": "P",
+  "finding": "No alarm on parked workflows.",
+  "work": "CloudWatch alarm on visible dead-letter messages, beside the existing API 5xx and workflow-failure alarms.",
+  "source": "infrastructure/template.yaml",
+  "tests": [
+   "py:test_the_dead_letter_queue_is_encrypted_kept_and_watched"
+  ],
+  "expected": "Alarm on the queue.",
+  "observed": "As expected in the template; not deployed."
+ },
+ "I15": {
+  "current": "P",
+  "finding": "Missing environment variables surfaced only as KeyError at run time.",
+  "work": "Static check from each template handler through its calls: every required os.environ read and Node process.env read without a fallback is defined for that function.",
+  "source": "qa/tests/test_config.py",
+  "tests": [
+   "py:test_every_required_variable_is_defined",
+   "py:test_the_check_finds_a_missing_variable",
+   "py:test_node_functions_read_only"
+  ],
+  "expected": "No missing variables; the check catches a planted one.",
+  "observed": "As expected."
+ },
+ "S23": {
+  "current": "P",
+  "finding": "400-guest performance unmeasured.",
+  "work": "qa/bench/performance.py: 40, 120 and 400 guests, first seating and late-confirmation repair, 30 seeded attempts each; plus one live 400-guest repair in the test run.",
+  "source": "qa/bench/performance.py, qa/results/performance.json",
+  "tests": [
+   "py:test_the_saved_benchmark_covers",
+   "py:test_a_400_guest_repair_runs_in_seconds"
+  ],
+  "expected": "400 guests: p95 under 5 s.",
+  "observed": "400 guests p50/p95: first 0.27/0.28 s, repair 1.59/1.60 s. Open finding: one 40-guest repair (seed 22) hit the 20 s limit and returned an uncertified \"feasible\" (p95 4.1 s); correct but slow."
+ },
+ "F06": {
+  "current": "P",
+  "finding": "Graph stage not run end to end.",
+  "work": "Roster from the parsed document feeds the graph, which answers a question.",
+  "source": "qa/tests/test_end_to_end.py (synthetic roster), services/solver/baithak/guest_graph.py",
+  "tests": [
+   "py:test_the_pipeline_from_document_to_repaired_seating"
+  ],
+  "expected": "\"Who needs a wheelchair?\" lists 6 including Riya Sharma.",
+  "observed": "As expected."
+ },
+ "F08": {
+  "current": "P",
+  "finding": "NLP stage not run end to end.",
+  "work": "Typed instructions parsed against the extracted roster and venue.",
+  "source": "qa/tests/test_end_to_end.py (synthetic roster), services/solver/baithak/commands.py",
+  "tests": [
+   "py:test_the_pipeline_from_document_to_repaired_seating",
+   "py:test_held_out_accuracy"
+  ],
+  "expected": "Three instructions, three rules, nothing unresolved.",
+  "observed": "As expected."
+ },
+ "F09": {
+  "current": "P",
+  "finding": "Entity resolution not run end to end.",
+  "work": "Near-miss names produce a question, never an action.",
+  "source": "qa/tests/test_end_to_end.py (synthetic roster), services/solver/baithak/identity.py",
+  "tests": [
+   "py:test_the_pipeline_from_document_to_repaired_seating"
+  ],
+  "expected": "\"Raj Gosh\" → suggestion Raj Ghosh, no match acted on.",
+  "observed": "As expected."
+ },
+ "F10": {
+  "current": "P",
+  "finding": "Rule extraction not run end to end.",
+  "work": "proximity, apart and fixed_table extracted and validated with the shared validator, then enforced by the solver and the checker.",
+  "source": "qa/tests/test_end_to_end.py (synthetic roster)",
+  "tests": [
+   "py:test_the_pipeline_from_document_to_repaired_seating",
+   "py:test_every_rule_type_is_reachable_from_text"
+  ],
+  "expected": "Rules enforced: Riya within 8 m of the stage, the Rajs apart, Neha at Table 12.",
+  "observed": "As expected."
+ },
+ "V12": {
+  "current": "P",
+  "finding": "Coverage of Hindi and Gujarati unknown.",
+  "work": "missingKeys() lists untranslated interface strings per language; checked by test.",
+  "source": "apps/web/components/i18n-ui.mjs",
+  "tests": [
+   "web:ledger V12"
+  ],
+  "expected": "No missing keys in hi or gu.",
+  "observed": "As expected: every English key has Hindi and Gujarati text."
+ },
+ "S02": {
+  "current": "P",
+  "tests": [
+   "py:test_the_solver_agrees_with_brute_force_on_120_plans"
+  ],
+  "work": "CP-SAT checked against brute force on 120 random plans (all 7 checkable rule types, 39 repairs).",
+  "expected": "No disagreements on feasibility, validity or minimum movement.",
+  "observed": "As expected (qa/results/exhaustive.json).",
+  "blocked": "The OR-Tools wedding-chart example is not in the repo or the installed package; reproducing it needs a download from the OR-Tools repository (permission required). Not reconstructed from memory."
+ },
+ "V08": {
+  "current": "L",
+  "finding": "Continuous speech depends on the browser speech service.",
+  "work": "No change.",
+  "source": "apps/web (browser SpeechRecognition)",
+  "tests": [],
+  "blocked": "FLEURS accuracy needs a dataset download, and continuous recognition needs a live browser speech service; neither is available offline."
+ },
+ "_notes": {
+  "outsideIds": [
+   "43 tools with exact names: BLOCKED. No list of 43 names exists in the repository or the brief as received; the command registry has 51 distinct schemas (apps/web/test/workspace.test.mjs). Not marked PASS.",
+   "Live AWS checks (Step Functions, SQS dead letter, alarms, Lambda environments): BLOCKED. Template changes are tested offline only; nothing was deployed.",
+   "Original PDFs: not supplied. Every document result here uses synthetic fixtures under qa/fixtures/."
+  ],
+  "openFindings": [
+   "Repair at 40 guests, seed 22 (qa/bench/performance.py): vacancy search fails, the full search finds (1 table, 2 chair) moves and reaches the 20 s limit before certifying; status is correctly \"feasible\", but p95 rises to 4.1 s."
+  ]
+ }
+}

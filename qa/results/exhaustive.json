@@ -1,0 +1,16 @@
+{
+ "cases": 120,
+ "feasible": 71,
+ "infeasible": 49,
+ "repairs": 39,
+ "disagreements": [],
+ "ruleTypes": {
+  "separate": 21,
+  "head_table": 31,
+  "distribution": 26,
+  "together": 25,
+  "apart": 24,
+  "precedence": 21,
+  "fixed_table": 23
+ }
+}

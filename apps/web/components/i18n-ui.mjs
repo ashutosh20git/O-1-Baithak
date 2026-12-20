@@ -94,3 +94,9 @@ export const storedLanguage = () => {
   try { const v = localStorage.getItem('baithak-ui-language'); return dict[v] ? v : 'en'; } catch { return 'en'; }
 };
 export const saveLanguage = lang => { try { localStorage.setItem('baithak-ui-language', lang); } catch {} };
+
+// Which English keys each language still lacks (they fall back to English). Checked by test.
+export function missingKeys() {
+  return Object.fromEntries(Object.keys(uiLanguages).filter(l => l !== 'en')
+    .map(l => [l, Object.keys(dict.en).filter(k => !Object.hasOwn(dict[l] || {}, k))]));
+}

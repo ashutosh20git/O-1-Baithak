@@ -19,8 +19,8 @@ function wedding(){
   return p;
 }
 
-test('48 distinct command schemas reject mistyped and undeclared inputs',()=>{
-  assert.equal(Object.keys(tools).length,48);
+test('51 distinct command schemas reject mistyped and undeclared inputs',()=>{
+  assert.equal(Object.keys(tools).length,51);
   for(const name of Object.keys(tools)){
     assert.equal(inputSchema(name).additionalProperties,false);
     assert.throws(()=>checkArgs(name,{garbage:'x'}));

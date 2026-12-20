@@ -138,6 +138,14 @@ class Store:
             print('Could not deliver a shared event notification.')
 
 
+def observed_at(data):
+    """When the coordinator tapped, in whole seconds. Only a plausible time is trusted."""
+    value = data.get('observedAt')
+    if type(value) is not int or not time.time() - 86400 * 3 < value <= time.time() + 300:
+        return None
+    return value
+
+
 def update_guest(plan, role, data):
     guest = next((g for g in plan['guests'] if g['id'] == data.get('guestId')), None)
     if guest is None:
@@ -146,7 +154,18 @@ def update_guest(plan, role, data):
     if role == 'coordinator' and field == 'attendance' and value in ('expected', 'present', 'absent', 'cancelled'):
         if value == 'present' and guest.get('rsvp') != 'confirmed':
             return False
-        guest.update(attendance=value, present=value == 'present', attendanceUpdatedAt=int(time.time()))
+        observed = observed_at(data)
+        request_id = data.get('requestId')
+        seen = plan.setdefault('attendanceRequests', [])
+        if isinstance(request_id, str) and request_id in seen:
+            return 'duplicate'
+        if observed is not None and observed < guest.get('attendanceUpdatedAt', 0):
+            return 'stale'  # A newer mark from another door already stands.
+        if isinstance(request_id, str) and re.fullmatch(r'[\w-]{8,64}', request_id):
+            seen.append(request_id)
+            del seen[:-500]
+        guest.update(attendance=value, present=value == 'present',
+                     attendanceUpdatedAt=observed if observed is not None else int(time.time()))
     elif role == 'family_editor' and field in ('meal', 'dietary') and isinstance(value, str) and len(value) <= 200:
         guest[field] = value.strip()
     elif role == 'family_editor' and field == 'rsvp' and value in ('pending', 'confirmed', 'declined'):
@@ -201,7 +220,10 @@ def dispatch(store, actor, data):
             return reply(403, error='Only planners can open event history.')
         return reply(200, history=[dict(version=int(r['version']), saved=int(r['saved']),
             action=r['action'], actor=r['actor']) for r in store.rows(head['pk'], 'rev#', 30)])
-    if action != 'open' and (type(data.get('version', 0)) is not int or data.get('version', 0) != head['version']):
+    # Door check-ins change one guest's field on a fresh read, so an older client version is safe.
+    # Every other write must start from the current version.
+    merge = action == 'guest' and data.get('field') == 'attendance' and observed_at(data) is not None
+    if action != 'open' and not merge and (type(data.get('version', 0)) is not int or data.get('version', 0) != head['version']):
         return reply(409, error='Another editor saved a newer version. Reopen the shared plan to review it.')
 
     target = None
@@ -273,8 +295,12 @@ def dispatch(store, actor, data):
         apply_family(plan, data['patch'])
     elif action == 'guest':
         plan = store.read(head)
-        if not update_guest(plan, role, data):
+        outcome = update_guest(plan, role, data)
+        if not outcome:
             return reply(403, error='This edit requires a planner. Check for an existing pin.')
+        if outcome in ('duplicate', 'stale'):
+            return reply(200, id=head['pk'][6:], version=int(head['version']), role=role, ignored=outcome,
+                         plan=projection(plan, role), approvedRevision=plan.get('approvedRevision'))
     elif action == 'restore' and can(role, 'plan.checkpoint'):
         archived = store.get(head['pk'], f"rev#{int(data['backup']):016}")
         if not archived:

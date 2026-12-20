@@ -285,6 +285,9 @@ export default function FloorPlan({plan,edit,command,selectedId,violations=[],so
           </>}
           {item.chairs && <>
             <label><input type="checkbox" checked={!!item.headTable} onChange={()=>patch(item,{headTable:!item.headTable})}/> Head table</label>
+            <label title="Everyone here keeps their chair, and nobody new is seated here, when seating is arranged or repaired.">
+              <input type="checkbox" checked={!!item.locked} onChange={()=>patch(item,{locked:!item.locked})}/> Lock this table</label>
+            <Field label="Highchair spaces" value={item.highchairSpaces??0} max={item.chairs.length} change={v=>patch(item,{highchairSpaces:Math.round(v)})}/>
             <Field label="Precedence" value={item.precedence??tables.indexOf(item)+1} max={MAX_TABLES} change={v=>patch(item,{precedence:v})}/>
             <p>{item.chairs.filter(c=>c.guest).length}/{item.chairs.length} occupied · {item.chairs.filter(c=>c.wheelchair).length} wheelchair spaces · Fit {percent(social?.tableCohesion?.[item.id])}</p>
             {item.chairs.every(c=>c.guest)&&<p>Full · {tables.filter(t=>t.chairs.some(c=>!c.guest)).slice(0,3).map(t=><button key={t.id} onClick={()=>jump(t.id)}>{t.name}</button>)} </p>}

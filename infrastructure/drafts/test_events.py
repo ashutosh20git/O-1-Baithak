@@ -156,3 +156,29 @@ def test_real_planner_schema_and_shared_graph_authorization(store, monkeypatch):
     venue = request('open', USER, id=event)['plan']
     assert len(venue['guests']) == 397 and 'chat' not in venue
     assert all('family' not in g and 'pin' not in g and g['seat'] for g in venue['guests'])
+
+
+def test_door_checkins_are_idempotent_and_ordered(store):
+    """Ledger L06-L12: retries, out-of-order delivery and offline replay at the door."""
+    import time
+    event = request('create', plan=PLAN)['id']
+    request('member', id=event, account=USER, role='coordinator', version=1)
+    request('accept', USER, id=event, version=2)
+    now = int(time.time())
+    mark = dict(id=event, guestId='g', field='attendance', version=3)
+    first = request('guest', USER, **mark, value='present', observedAt=now - 60, requestId='door-1-aaaa')
+    assert first['version'] == 4
+    # The same tap retried: stored once, version unchanged.
+    again = request('guest', USER, **mark, value='present', observedAt=now - 60, requestId='door-1-aaaa')
+    assert again['ignored'] == 'duplicate' and again['version'] == 4
+    # Another door marks absent later; then an older offline tap is replayed with a stale version.
+    request('guest', USER, **dict(mark, version=4), value='absent', observedAt=now - 10, requestId='door-2-bbbb')
+    late = request('guest', USER, **mark, value='present', observedAt=now - 30, requestId='door-1-cccc')
+    assert late['ignored'] == 'stale'
+    guest = request('open', id=event)['plan']['guests'][0]
+    assert guest['attendance'] == 'absent' and guest['attendanceUpdatedAt'] == now - 10
+    # Without a tap time a stale version is still refused.
+    request('guest', USER, 409, **dict(mark, version=3), value='present')
+    # A tap time never widens what a coordinator may change.
+    request('guest', USER, 403, **dict(mark, guestId='nobody'), value='present', observedAt=now)
+    request('guest', USER, 409, **dict(mark, field='rsvp'), value='declined', observedAt=now)

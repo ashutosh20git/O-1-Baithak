@@ -33,3 +33,14 @@ def test_separate_conflicts_with_together():
 def test_separate_rejects_overlapping_sides():
     answer = solve(plan([{'type': 'separate', 'guests': ['a1'], 'others': ['a1']}]))
     assert answer['status'] != 'optimal'
+
+
+def test_a_fresh_seating_with_a_separate_rule_is_built_not_crashed():
+    # Regression: the greedy seed checked "separate" against people not yet seated and raised KeyError,
+    # which surfaced as "Check the plan fields and references." on a valid plan.
+    p = plan([{'type': 'separate', 'guests': ['a1'], 'others': ['b1']},
+              {'type': 'together', 'guests': ['a1', 'b1'], 'mandatory': False}])
+    p.pop('approved')
+    answer = solve(p)
+    assert answer['status'] in ('feasible', 'optimal'), answer.get('messages')
+    assert table_of(answer, 'a1') != table_of(answer, 'b1')

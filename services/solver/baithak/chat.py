@@ -48,6 +48,40 @@ def _rows(rows, limit, fields):
     return cleaned
 
 
+def _details(plan, data):
+    """Optional seating fields the local parser can use: groups, roles, table positions, venue objects, rules.
+    Only these keys, with checked types; anything else in the request is dropped."""
+    texts = {'side': ('bride', 'groom', 'both', ''), 'relation': None, 'type': ('adult', 'child', 'infant', ''), 'role': None}
+    for row, raw in zip(plan['guests'], data.get('guests', [])):
+        for key, allowed in texts.items():
+            value = raw.get(key)
+            if isinstance(value, str) and len(value) <= 200 and (allowed is None or value in allowed) and value:
+                row[key] = value
+        for key in ('wheelchair', 'warmRequired'):
+            if raw.get(key) is True:
+                row[key] = True
+    for row, raw in zip(plan['tables'], data.get('tables', [])):
+        for key in ('xMetres', 'yMetres'):
+            if type(raw.get(key)) in (int, float) and 0 <= raw[key] <= 1000:
+                row[key] = raw[key]
+        if raw.get('headTable') is True:
+            row['headTable'] = True
+    plan['amenities'] = []
+    for raw in data.get('amenities', [])[:200] if isinstance(data.get('amenities'), list) else []:
+        if isinstance(raw, dict) and isinstance(raw.get('id'), str) and len(raw['id']) <= 200:
+            item = {'id': raw['id'], **{k: raw[k] for k in ('name', 'type') if isinstance(raw.get(k), str) and len(raw[k]) <= 200}}
+            item.update({k: raw[k] for k in ('xMetres', 'yMetres') if type(raw.get(k)) in (int, float)})
+            plan['amenities'].append(item)
+    venue = data.get('venue') if isinstance(data.get('venue'), dict) else {}
+    plan['venue'] = {k: venue[k] for k in ('widthMetres', 'heightMetres') if type(venue.get(k)) in (int, float) and 0 < venue[k] <= 1000}
+    plan['rules'] = []
+    for raw in data.get('rules', [])[:500] if isinstance(data.get('rules'), list) else []:
+        if isinstance(raw, dict) and isinstance(raw.get('id'), str) and isinstance(raw.get('type'), str):
+            plan['rules'].append({'id': raw['id'][:200], 'type': raw['type'][:40],
+                                  **{k: [x for x in raw[k] if isinstance(x, str)][:MAX_GUESTS] for k in ('guests', 'others') if isinstance(raw.get(k), list)},
+                                  **({'tableId': raw['tableId']} if isinstance(raw.get('tableId'), str) else {})})
+
+
 def _context(context):
     if not isinstance(context, dict) or not isinstance(context.get('state'), dict):
         raise ValueError('Invalid conversation.')
@@ -118,6 +152,7 @@ def prepare(data, owner=None):
             return None, _refusal(False)
         plan['guests'] = _rows(data.get('guests', []), MAX_GUESTS, ('id', 'name', 'family'))
         plan['tables'] = _rows(data.get('tables', []), MAX_TABLES, ('id', 'name'))
+        _details(plan, data)
         return plan, None
 
     context = _context(data['conversation'])

@@ -17,7 +17,7 @@ import ActionDesk,{BrowserActions} from './ActionDesk';
 import {chartDocument,exportChart} from './print-model.mjs';
 import {blank,uid,practice,assertStructure,validate,requireThat,confirmed,solverInput} from './operations.mjs';
 import {proposal,revise,decide,openWorkspace} from './revisions.mjs';
-import {lockedReason,checkArgs,checkRule,readCommand,solves,mutate,destructive} from './commands.mjs';
+import {lockedReason,checkArgs,checkRule,readCommand,solves,solveSummary,mutate,destructive} from './commands.mjs';
 import {count} from './text.mjs';
 import InviteDesk from './InviteDesk';
 import CateringDesk from './CateringDesk';
@@ -311,7 +311,7 @@ export default function Planner({initial='Events'}) {
         setFailure(null);notify('');
         const result=await request('solve',solverInput(plan));
         if(!propose(plan,result,plan.approvedSnapshot?'Repair seating':'Arrange seating'))return false;
-        return {status:result.status,tableMoves:result.tableMoves,chairMoves:result.chairMoves,messages:result.messages,approval:'Pending review'};
+        return solveSummary(result);
       }
       switch(name){
         case 'undo':case 'redo':{
@@ -341,9 +341,8 @@ export default function Planner({initial='Events'}) {
           navigate('Assistant');break;
         case 'wrap_up':return confirmed(plan).length+' confirmed · '+Object.keys(plan.assignments).length+' seated · '+count(issues.length,'issue')+'.';
         case 'export_chart':
-          if(['pdf','print'].includes(args.format))navigate('Print');
-          else exportChart(plan,args.format);
-          break;
+          if(args.format==='print'){navigate('Print');break;}
+          return exportChart(plan,args.format||'csv');
         case 'get_chart_document':return chartDocument(plan);
         case 'finalize_chart':{
           if(!confirm('Lock the approved chart and mark the staff documents final?'))return false;

@@ -11,9 +11,11 @@ from botocore.exceptions import BotoCoreError, ClientError
 if __package__:
     from .ai import interpret
     from . import chat
+    from .commands import interpret_locally
 else:
     from ai import interpret
     import chat
+    from commands import interpret_locally
 
 
 def reply(code, value):
@@ -110,6 +112,12 @@ def worker(event, context):
             break
         except (ValueError, KeyError, AttributeError, TypeError, BotoCoreError, ClientError) as exc:
             print('Interpretation failed', model, type(exc).__name__)
+    if result is failure and 'conversation' not in event['plan']:
+        # Every model failed: read the instruction on this function instead. Nothing more is shared.
+        try:
+            result = interpret_locally(event['plan'], fallback='The AI service did not answer, so the instruction was read locally.')
+        except ValueError as exc:
+            print('Local interpretation failed', type(exc).__name__)
     store(event['job'], result)
 
 

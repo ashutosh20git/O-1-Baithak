@@ -1,0 +1,463 @@
+{
+ "note": "Held out: phrasings written separately from utterances.json and never used to tune the parser rules. Author-written, so not an independent sample.",
+ "utterances": [
+  {
+   "id": "H001",
+   "text": "Could you put Neha Kulkarni next to Raj Ghosh?",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": [
+       "G005",
+       "G341"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N01"
+   ]
+  },
+  {
+   "id": "H002",
+   "text": "Please make sure Raj Deshpande does not sit with Raj Ghosh",
+   "expect": {
+    "rules": [
+     {
+      "type": "apart",
+      "guests": [
+       "G006",
+       "G341"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N12"
+   ]
+  },
+  {
+   "id": "H003",
+   "text": "Raj Ghosh and Neha Kulkarni on the same table please",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": [
+       "G341",
+       "G005"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N01"
+   ]
+  },
+  {
+   "id": "H004",
+   "text": "Neha Kulkarni goes to table 12",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G005"
+      ],
+      "tableId": "t12"
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "H005",
+   "text": "Place Raj Deshpande on table eleven",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G006"
+      ],
+      "tableId": "t11"
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "H006",
+   "text": "Raj Ghosh should be at the top table",
+   "expect": {
+    "rules": [
+     {
+      "type": "head_table",
+      "guests": [
+       "G341"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "H007",
+   "text": "Preferably keep Raj Ghosh away from Neha Kulkarni",
+   "expect": {
+    "rules": [
+     {
+      "type": "apart",
+      "guests": [
+       "G341",
+       "G005"
+      ],
+      "mandatory": false
+     }
+    ]
+   },
+   "checks": [
+    "N15",
+    "N12"
+   ]
+  },
+  {
+   "id": "H008",
+   "text": "Try to keep the children close to the stage",
+   "expect": {
+    "rules": [
+     {
+      "type": "proximity",
+      "guests": "@child",
+      "amenityId": "a-stage",
+      "direction": "near",
+      "mandatory": false
+     }
+    ]
+   },
+   "checks": [
+    "N15"
+   ]
+  },
+  {
+   "id": "H009",
+   "text": "Keep Neha Kulkarni within 5 metres of the washroom",
+   "expect": {
+    "rules": [
+     {
+      "type": "proximity",
+      "guests": [
+       "G005"
+      ],
+      "amenityId": "a-wc",
+      "direction": "near",
+      "distanceMetres": 5.0
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "H010",
+   "text": "Split the seniors among tables 2, 3 and 4",
+   "expect": {
+    "rules": [
+     {
+      "type": "distribution",
+      "guests": "@elder",
+      "tableIds": [
+       "t2",
+       "t3",
+       "t4"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "H011",
+   "text": "The photographers sit at table 40",
+   "expect": {
+    "rules": [
+     {
+      "type": "role",
+      "guests": [],
+      "role": "photographer",
+      "tableIds": [
+       "t40"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "H012",
+   "text": "Raj Ghosh uses a wheelchair",
+   "expect": {
+    "needs": [
+     {
+      "guestId": "G341",
+      "wheelchair": true
+     }
+    ]
+   },
+   "checks": [
+    "N16"
+   ]
+  },
+  {
+   "id": "H013",
+   "text": "Seat Raj Ghosh at table 2; keep Neha Kulkarni with Raj Deshpande",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G341"
+      ],
+      "tableId": "t2"
+     },
+     {
+      "type": "together",
+      "guests": [
+       "G005",
+       "G006"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N13"
+   ]
+  },
+  {
+   "id": "H014",
+   "text": "Put Neha Kulkarni at table 6 and then keep her far from the DJ if possible",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G005"
+      ],
+      "tableId": "t6"
+     },
+     {
+      "type": "proximity",
+      "guests": [
+       "G005"
+      ],
+      "amenityId": "a-dj",
+      "direction": "far",
+      "mandatory": false
+     }
+    ]
+   },
+   "checks": [
+    "N11",
+    "N13"
+   ]
+  },
+  {
+   "id": "H015",
+   "text": "Delete the rule for Neha Kulkarni",
+   "expect": {
+    "edits": [
+     {
+      "op": "remove",
+      "ruleId": "r1"
+     }
+    ]
+   },
+   "checks": [
+    "N21"
+   ]
+  },
+  {
+   "id": "H016",
+   "text": "Change it so Raj Ghosh sits at table 10 instead",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G341"
+      ],
+      "tableId": "t10"
+     }
+    ],
+    "edits": [
+     {
+      "op": "remove",
+      "ruleId": "r2"
+     }
+    ]
+   },
+   "checks": [
+    "N20"
+   ]
+  },
+  {
+   "id": "H017",
+   "text": "Neha Kulkarni aur Raj Deshpande ko alag alag table par rakho",
+   "expect": {
+    "rules": [
+     {
+      "type": "apart",
+      "guests": [
+       "G005",
+       "G006"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N31"
+   ]
+  },
+  {
+   "id": "H018",
+   "text": "Raj Ghosh ko stage ke paas 5 metre ke andar bithao",
+   "expect": {
+    "rules": [
+     {
+      "type": "proximity",
+      "guests": [
+       "G341"
+      ],
+      "amenityId": "a-stage",
+      "direction": "near",
+      "distanceMetres": 5.0
+     }
+    ]
+   },
+   "checks": [
+    "N31"
+   ]
+  },
+  {
+   "id": "H019",
+   "text": "नेहा कुलकर्णी को टेबल 8 पर बिठाओ",
+   "expect": {
+    "rules": [
+     {
+      "type": "fixed_table",
+      "guests": [
+       "G005"
+      ],
+      "tableId": "t8"
+     }
+    ]
+   },
+   "checks": [
+    "N30"
+   ]
+  },
+  {
+   "id": "H020",
+   "text": "Seat Amit Shah with Neha Kulkarni",
+   "expect": {
+    "unresolved": [
+     "Clarify which “amit shah”"
+    ]
+   },
+   "checks": [
+    "N08"
+   ]
+  },
+  {
+   "id": "H021",
+   "text": "Seat Rohit Verma at table 4",
+   "expect": {
+    "unresolved": [
+     "is not on the guest list"
+    ]
+   },
+   "checks": [
+    "N27"
+   ]
+  },
+  {
+   "id": "H022",
+   "text": "Keep the groom side and the bride side on different tables",
+   "expect": {
+    "rules": [
+     {
+      "type": "separate",
+      "guests": "@groom",
+      "others": "@bride"
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  },
+  {
+   "id": "H023",
+   "text": "Neha Kulkarni ki family ko saath rakho",
+   "expect": {
+    "rules": [
+     {
+      "type": "together",
+      "guests": "@family-of:G005"
+     }
+    ]
+   },
+   "checks": [
+    "N04",
+    "N31"
+   ]
+  },
+  {
+   "id": "H024",
+   "text": "Seat the grandparents in the centre",
+   "expect": {
+    "rules": [
+     {
+      "type": "distribution",
+      "guests": "@elder",
+      "tableIds": "@zone:centre"
+     }
+    ]
+   },
+   "checks": [
+    "N18"
+   ]
+  },
+  {
+   "id": "H025",
+   "text": "Seat Raj Deshpande ahead of Raj Ghosh and Neha Kulkarni, in that order",
+   "expect": {
+    "rules": [
+     {
+      "type": "precedence",
+      "guests": [
+       "G006",
+       "G341",
+       "G005"
+      ]
+     }
+    ]
+   },
+   "checks": [
+    "N14"
+   ]
+  }
+ ]
+}
