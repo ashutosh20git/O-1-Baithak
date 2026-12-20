@@ -69,3 +69,6 @@
 .gp :focus-visible{outline:3px solid #b47a49;outline-offset:2px}
 @media print{.gp-hero{background:none;color:#000;border-radius:0}.gp-ghost-light,.gp-top select{display:none}.gp-card{box-shadow:none;break-inside:avoid}}
 .gp-3d{width:100%;margin-top:10px}
+.gp-needs label.gp-inline{white-space:normal;padding:8px 0;min-height:32px}
+.gp-needs input[type=checkbox]{width:20px;height:20px;accent-color:#681a24;flex:none}
+.gp-needs input:not([type=checkbox]){font:15px 'DM Sans',system-ui;padding:11px 12px;border-radius:10px;border:1px solid #ddcbb8;background:#fff;color:#42251e;width:100%;box-sizing:border-box;margin-top:6px}

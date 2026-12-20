@@ -30,7 +30,8 @@ test('portal publishes, accepts guest replies and returns them to the planner', 
   // Only invited functions and known statuses are accepted.
   assert.equal((await call(portal, 'guest/guest-token-1/rsvp', { method: 'POST', body: { functions: { other: 'confirmed' } } })).status, 400);
   assert.equal((await call(portal, 'guest/guest-token-1/rsvp', { method: 'POST',
-    body: { functions: { fn1: 'confirmed', fn2: 'declined' }, meal: 'Jain', extra: [{ name: 'Kabir', type: 'child' }, { name: '' }] } })).status, 200);
+    body: { functions: { fn1: 'confirmed', fn2: 'declined' }, meal: 'Jain', extra: [{ name: 'Kabir', type: 'child' }, { name: '' }],
+      needs: { wheelchair: true, warm: 'yes', fly: true }, needsNote: 'x'.repeat(400) } })).status, 200);
   await call(portal, 'guest/guest-token-1/checkin', { method: 'POST', body: { fnId: 'fn1' } });
   await call(portal, 'guest/guest-token-1/request', { method: 'POST', body: { text: 'Please seat me near Priya' } });
   const png = 'data:image/png;base64,' + Buffer.from('fake-png').toString('base64');
@@ -40,11 +41,15 @@ test('portal publishes, accepts guest replies and returns them to the planner', 
   const after = await (await call(portal, 'guest/guest-token-1')).json();
   assert.equal(after.functions.find(f => f.id === 'fn1').rsvp, 'confirmed');
   assert.equal(after.guest.meal, 'Jain');
+  // Only known needs, only true, and a short note are kept.
+  assert.deepEqual(after.guest.needs, { wheelchair: true });
+  assert.equal(after.guest.needsNote.length, 300);
 
   assert.equal((await call(portal, 'weddings/wedding-key-1/inbox', { key: 'wrong-secret-xxxxxxxx' })).status, 403);
   const inbox = await (await call(portal, 'weddings/wedding-key-1/inbox?after=0')).json();
   assert.deepEqual(inbox.events.map(e => e.type), ['rsvp', 'checkin', 'request', 'photo']);
   assert.deepEqual(inbox.events[0].extra, [{ name: 'Kabir', type: 'child' }]);
+  assert.deepEqual(inbox.events[0].needs, { wheelchair: true });
   const photo = await call(portal, 'photo/wedding-key-1/' + inbox.events[3].file);
   assert.equal(photo.headers.get('content-type'), 'image/png');
 

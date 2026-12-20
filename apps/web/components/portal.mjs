@@ -118,7 +118,7 @@ export async function pull(p, origin = '', request = fetch) {
 
 // Apply inbox events to one function's plan. Returns a summary of what changed.
 export function applyInbox(p, events, primary) {
-  const summary = { rsvp: 0, added: 0, checkins: 0, requests: 0, photos: 0 };
+  const summary = { rsvp: 0, added: 0, checkins: 0, requests: 0, photos: 0, needs: 0 };
   const byToken = new Map(p.guests.map(g => [g.portalToken, g]));
   p.requests ||= []; p.photos ||= [];
   for (const e of events) {
@@ -137,6 +137,12 @@ export function applyInbox(p, events, primary) {
       }
       if (e.meal) g.meal = e.meal;
       g.repliedAt = e.at;
+      // Stated needs go to the planner as a request to approve; seating rules never change on their own.
+      const asked = needsChange(g, e.needs);
+      if (primary && (Object.keys(asked).length || e.needsNote) && !p.requests.some(r => r.id === e.id + ':needs')) {
+        p.requests.push({ id: e.id + ':needs', kind: 'needs', guestId: g.id, name: g.name, needs: asked, text: e.needsNote || '', at: e.at, status: 'open' });
+        summary.needs++;
+      }
       for (const x of e.extra || []) {
         // A retried or replayed reply must not add the same person twice.
         if (p.guests.some(o => o.sourceEvent === e.id && o.name === x.name)) continue;
@@ -159,6 +165,12 @@ export function applyInbox(p, events, primary) {
   }
   for (const g of p.guests) if (g.portalToken === undefined) delete g.portalToken;
   return summary;
+}
+
+// Guest flags a stated need would turn on: only what is new, never switching anything off.
+const NEED_FLAGS = { wheelchair: 'wheelchair', warm: 'warmRequired', highchair: 'highchair' };
+export function needsChange(g, needs = {}) {
+  return Object.fromEntries(Object.entries(NEED_FLAGS).filter(([k, flag]) => needs?.[k] === true && !g[flag]).map(([, flag]) => [flag, true]));
 }
 
 export const photoUrl = (p, file) => portalPath + '/photo/' + p.portal.key + '/' + file;

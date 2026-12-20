@@ -92,7 +92,7 @@ export async function createPortalHandler({ dir, store }) {
       return { ...fn, ...mine, rsvp: reply?.functions?.[fn.id] || mine.rsvp, checkedIn: mine.checkedIn || checkins.includes(fn.id) };
     }).filter(Boolean);
     return { wedding: record.snapshot.wedding, guest: { name: g.name, family: g.family, meal: reply?.meal ?? g.meal,
-      household: g.household || [], extra: reply?.extra || [] }, functions, replied: !!reply };
+      household: g.household || [], extra: reply?.extra || [], needs: reply?.needs || {}, needsNote: reply?.needsNote || '' }, functions, replied: !!reply };
   }
 
   return async function handle(request) {
@@ -146,7 +146,10 @@ export async function createPortalHandler({ dir, store }) {
           if (!Object.keys(functions).length) return fail(400, 'Choose attending or not attending.');
           const extra = (Array.isArray(data.extra) ? data.extra : []).slice(0, 12)
             .map(x => ({ name: clean(x?.name, 120), type: x?.type === 'child' ? 'child' : 'adult' })).filter(x => x.name);
-          return await append(record, { type: 'rsvp', token, guestId: g.id, functions, meal: clean(data.meal, 60), extra }, data);
+          // Needs the guest tells us. The planner reviews them before they change any seating.
+          const needs = Object.fromEntries(['wheelchair', 'warm', 'highchair'].filter(k => data.needs?.[k] === true).map(k => [k, true]));
+          const needsNote = clean(data.needsNote, 300);
+          return await append(record, { type: 'rsvp', token, guestId: g.id, functions, meal: clean(data.meal, 60), extra, needs, needsNote }, data);
         }
         if (parts[2] === 'checkin') {
           const data = await body(request);

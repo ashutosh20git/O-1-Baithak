@@ -172,7 +172,7 @@ test('portal snapshot hides private data and inbox replies update each function'
     { id: 'e2-bbbbbbbb', type: 'request', token: p.guests[0].portalToken, text: 'Near Neha please', at: 'now' },
     { id: 'e3-cccccccc', type: 'checkin', token: p.guests[1].portalToken, fnId: p.id },
   ], true);
-  assert.deepEqual(sum, { rsvp: 1, added: 1, checkins: 1, requests: 1, photos: 0 });
+  assert.deepEqual(sum, { rsvp: 1, added: 1, checkins: 1, requests: 1, photos: 0, needs: 0 });
   assert.equal(p.assignments.g4, undefined);
   assert.equal(p.guests[1].attendance, 'present');
   assertStructure(p);

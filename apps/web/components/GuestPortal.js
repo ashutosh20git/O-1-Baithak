@@ -104,6 +104,8 @@ export default function GuestPortal() {
   const [choice, setChoice] = useState({});
   const [meal, setMeal] = useState('');
   const [extra, setExtra] = useState([]);
+  const [needs, setNeeds] = useState({});
+  const [needsNote, setNeedsNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [hall, setHall] = useState(null);
   const t = (k, v) => translate(lang, k, v);
@@ -117,6 +119,8 @@ export default function GuestPortal() {
       setChoice(Object.fromEntries(body.functions.map(f => [f.id, f.rsvp === 'pending' ? '' : f.rsvp])));
       setMeal(body.guest.meal || '');
       setExtra(body.guest.extra || []);
+      setNeeds(body.guest.needs || {});
+      setNeedsNote(body.guest.needsNote || '');
       const stored = localStorage.getItem('baithak-ui-language');
       setLang(uiLanguages[stored] ? stored : body.wedding.lang || 'en');
       localStorage.setItem('baithak-guest-cache-' + tok, JSON.stringify(body));
@@ -187,7 +191,7 @@ export default function GuestPortal() {
 
     <section className="gp-card">
       <h2>{t('rsvpTitle')}</h2>
-      <form onSubmit={e => { e.preventDefault(); act('rsvp', { functions: choice, meal, extra: extra.filter(x => x.name.trim()) }, 'replySaved'); }}>
+      <form onSubmit={e => { e.preventDefault(); act('rsvp', { functions: choice, meal, extra: extra.filter(x => x.name.trim()), needs, needsNote: needsNote.trim() }, 'replySaved'); }}>
         {data.functions.map(fn => <fieldset key={fn.id} className="gp-choice"><legend>{fn.fn}</legend>
           {['confirmed', 'declined'].map(v => <label key={v} className={choice[fn.id] === v ? 'on' : ''}>
             <input type="radio" name={'fn-' + fn.id} value={v} checked={choice[fn.id] === v} onChange={() => setChoice({ ...choice, [fn.id]: v })} />
@@ -195,6 +199,11 @@ export default function GuestPortal() {
         <label className="gp-field">{t('meal')}
           <select value={meals.includes(meal) ? meal : ''} onChange={e => setMeal(e.target.value)}>
             <option value="">—</option>{meals.map(m => <option key={m} value={m}>{t(m)}</option>)}</select></label>
+        <fieldset className="gp-extra gp-needs"><legend>{t('yourNeeds')}</legend>
+          {[['wheelchair', 'needWheelchair'], ['warm', 'needWarm'], ['highchair', 'needHighchair']].map(([k, label]) =>
+            <label key={k} className="gp-inline"><input type="checkbox" checked={!!needs[k]} onChange={e => setNeeds({ ...needs, [k]: e.target.checked })} />{t(label)}</label>)}
+          <input aria-label={t('needOther')} placeholder={t('needOther')} value={needsNote} maxLength={300} onChange={e => setNeedsNote(e.target.value)} />
+        </fieldset>
         {data.guest.household.length > 0 && <p className="gp-muted">{data.guest.household.join(', ')}</p>}
         <fieldset className="gp-extra"><legend>{t('familyMembers')}</legend>
           {extra.map((x, i) => <div key={i} className="gp-row">

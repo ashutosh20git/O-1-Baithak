@@ -29,6 +29,11 @@ const dict = {
     // WhatsApp
     inviteMessage: 'Namaste {name} 🙏 You are invited to {wedding}. Please confirm which functions you will attend and your meal preference here: {link}',
     nudgeMessage: 'Namaste {name} 🙏 A gentle reminder to confirm your attendance for {wedding}: {link}',
+    seatMessage: 'Namaste {name} 🙏 Your seat at {wedding}: {table}, chair {chair}. Your map and tablemates are here: {link}',
+    familyMessage: 'Namaste {family} family 🙏 You are invited to {wedding}. Each of you has a personal link to reply and choose a meal:',
+    familySeatMessage: 'Namaste {family} family 🙏 Your seats at {wedding}. Tap your own link for the map:',
+    yourNeeds: 'Anything we should know?', needWheelchair: 'Wheelchair access', needWarm: 'A warm seat (I feel the cold)',
+    needHighchair: 'A highchair for a baby', needOther: 'Anything else (optional)',
     waveMessage: 'Namaste {name} 🍽️ Dinner is now open for {table}. Please make your way to the buffet.',
   },
   hi: {
@@ -55,6 +60,11 @@ const dict = {
     offlineNote: 'आप ऑफ़लाइन हैं। कनेक्शन लौटने पर आपका जवाब भेजा जाएगा।',
     inviteMessage: 'नमस्ते {name} 🙏 आपको {wedding} में सादर आमंत्रित किया जाता है। कृपया यहाँ बताएँ कि आप किन समारोहों में आएँगे और आपकी भोजन पसंद क्या है: {link}',
     nudgeMessage: 'नमस्ते {name} 🙏 {wedding} के लिए अपनी उपस्थिति की पुष्टि करने का विनम्र अनुरोध: {link}',
+    seatMessage: 'नमस्ते {name} 🙏 {wedding} में आपकी सीट: {table}, कुर्सी {chair}। नक्शा और आपकी टेबल के साथी यहाँ देखें: {link}',
+    familyMessage: 'नमस्ते {family} परिवार 🙏 आपको {wedding} में सादर आमंत्रित किया जाता है। हर सदस्य का अपना लिंक है, जवाब देने और भोजन चुनने के लिए:',
+    familySeatMessage: 'नमस्ते {family} परिवार 🙏 {wedding} में आपकी सीटें। नक्शे के लिए अपना लिंक खोलें:',
+    yourNeeds: 'क्या हमें कुछ जानना चाहिए?', needWheelchair: 'व्हीलचेयर की सुविधा', needWarm: 'गर्म जगह (मुझे ठंड लगती है)',
+    needHighchair: 'बच्चे के लिए हाईचेयर', needOther: 'कुछ और (वैकल्पिक)',
     waveMessage: 'नमस्ते {name} 🍽️ {table} के लिए भोजन शुरू हो गया है। कृपया भोजन स्थल पर पधारें।',
   },
   gu: {
@@ -81,6 +91,11 @@ const dict = {
     offlineNote: 'તમે ઑફલાઇન છો. જોડાણ પાછું આવતાં તમારો જવાબ મોકલાશે.',
     inviteMessage: 'નમસ્તે {name} 🙏 {wedding} માં આપને ભાવભીનું આમંત્રણ છે. કૃપા કરી અહીં જણાવો કે આપ કયા પ્રસંગોમાં પધારશો અને આપની ભોજન પસંદગી: {link}',
     nudgeMessage: 'નમસ્તે {name} 🙏 {wedding} માટે આપની હાજરીની પુષ્ટિ કરવા નમ્ર વિનંતી: {link}',
+    seatMessage: 'નમસ્તે {name} 🙏 {wedding} માં આપની બેઠક: {table}, ખુરશી {chair}. નકશો અને ટેબલના સાથીઓ અહીં: {link}',
+    familyMessage: 'નમસ્તે {family} પરિવાર 🙏 {wedding} માં આપને ભાવભીનું આમંત્રણ છે. દરેક સભ્યની પોતાની લિંક છે, જવાબ આપવા અને ભોજન પસંદ કરવા:',
+    familySeatMessage: 'નમસ્તે {family} પરિવાર 🙏 {wedding} માં આપની બેઠકો. નકશા માટે પોતાની લિંક ખોલો:',
+    yourNeeds: 'અમને કંઈ જણાવવું છે?', needWheelchair: 'વ્હીલચેર સુવિધા', needWarm: 'ગરમ જગ્યા (મને ઠંડી લાગે છે)',
+    needHighchair: 'બાળક માટે હાઇચેર', needOther: 'બીજું કંઈ (વૈકલ્પિક)',
     waveMessage: 'નમસ્તે {name} 🍽️ {table} માટે ભોજન શરૂ થઈ ગયું છે. કૃપા કરી ભોજન સ્થળે પધારો.',
   },
 };
